@@ -18,4 +18,9 @@ class ValidadorDeClaveTest {
     @Test fun rechazaMasDelLargoMaximo() = assertNull(ValidadorDeClave.limpiar("x".repeat(maximo + 1)))
     @Test fun losEspaciosNoCuentanParaElLargo() =
         assertEquals(maximo, ValidadorDeClave.limpiar(" " + "x".repeat(maximo) + " ")?.length)
+
+    @Test fun elLargoMaximoSon512() {
+        assertEquals(512, ValidadorDeClave.limpiar("a".repeat(512))?.length)
+        assertNull(ValidadorDeClave.limpiar("a".repeat(513)))
+    }
 }

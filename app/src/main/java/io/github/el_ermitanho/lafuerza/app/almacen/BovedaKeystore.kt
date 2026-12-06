@@ -86,22 +86,21 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
 
     private fun cifrar(datos: ByteArray): Pair<ByteArray, ByteArray> {
         val cifrador = Cipher.getInstance(TRANSFORMACION)
-        cifrador.init(Cipher.ENCRYPT_MODE, llave())
+        cifrador.init(Cipher.ENCRYPT_MODE, llaveOCrearla())
         return cifrador.iv to cifrador.doFinal(datos)
     }
 
     private fun descifrar(iv: ByteArray, cifrado: ByteArray): String {
         val cifrador = Cipher.getInstance(TRANSFORMACION)
-        cifrador.init(Cipher.DECRYPT_MODE, llave(crearSiFalta = false), GCMParameterSpec(BITS_DE_ETIQUETA, iv))
+        cifrador.init(Cipher.DECRYPT_MODE, llaveExistente(), GCMParameterSpec(BITS_DE_ETIQUETA, iv))
         return String(cifrador.doFinal(cifrado), Charsets.UTF_8)
     }
 
-    private fun llave(crearSiFalta: Boolean = true): SecretKey {
-        val existente = almacenDeLlaves().getKey(ALIAS, null) as? SecretKey
-        if (existente != null) return existente
-        if (!crearSiFalta) throw LlavePerdida()
-        return crearLlave()
-    }
+    private fun buscarLlave(): SecretKey? = almacenDeLlaves().getKey(ALIAS, null) as? SecretKey
+
+    private fun llaveExistente(): SecretKey = buscarLlave() ?: throw LlavePerdida()
+
+    private fun llaveOCrearla(): SecretKey = buscarLlave() ?: crearLlave()
 
     private fun crearLlave(): SecretKey {
         val especificacion = KeyGenParameterSpec.Builder(

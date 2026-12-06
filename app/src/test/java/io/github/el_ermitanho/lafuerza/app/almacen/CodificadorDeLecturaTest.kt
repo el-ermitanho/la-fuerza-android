@@ -92,4 +92,25 @@ class CodificadorDeLecturaTest {
         val anterior = UltimaLectura(medicion(medido()), Falla.SERVIDOR)
         assertNull(CombinadorDeLecturas.combinar(anterior, medicion(medido(900))).fallaReciente)
     }
+
+    @Test fun tokensCeroSobreviveElViaje() {
+        val l = UltimaLectura(medicion(medido(0)))
+        assertEquals(l, viaje(l))
+        assertEquals(l, CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.TOKENS to "0")))
+    }
+
+    @Test fun cualquierFallaPasajeraConservaElConsumo() {
+        for (pasajera in listOf(Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR)) {
+            val r = CombinadorDeLecturas.combinar(UltimaLectura(medicion(medido())), medicion(Consumo.NoDisponible(pasajera)))
+            assertEquals(medido(), r.medicion.consumo)
+            assertEquals(pasajera, r.fallaReciente)
+        }
+    }
+
+    @Test fun ningunaFallaPermanenteConservaElConsumo() {
+        for (permanente in listOf(Falla.SIN_CLAVE, Falla.CLAVE_RECHAZADA, Falla.SIN_PERMISO, Falla.RESPUESTA_INVALIDA)) {
+            val nueva = medicion(Consumo.NoDisponible(permanente))
+            assertEquals(UltimaLectura(nueva), CombinadorDeLecturas.combinar(UltimaLectura(medicion(medido())), nueva))
+        }
+    }
 }

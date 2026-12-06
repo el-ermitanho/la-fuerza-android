@@ -82,4 +82,11 @@ class MedirSemanaTest {
         val medicion = MedirSemana(fuente).medir(Ajustes(reinicio, null), en("2026-12-10T10:00:00"))
         assertEquals(en("2026-12-16T21:00:00"), medicion.reinicio)
     }
+
+    @Test
+    fun `medidoEn es el instante de la medicion`() {
+        val ahora = en("2026-12-10T10:00:00")
+        val medicion = MedirSemana(FuenteFija(Uso.Leido(Tokens.NINGUNO))).medir(Ajustes(reinicio, null), ahora)
+        assertEquals(ahora, medicion.medidoEn)
+    }
 }

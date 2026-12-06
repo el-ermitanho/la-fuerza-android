@@ -186,8 +186,6 @@ object Registro {
         carpeta?.listFiles { f -> f.name.startsWith("registro-") && f.name.endsWith(".txt") }
             ?.sortedByDescending { it.name } ?: emptyList()
 
-    fun ruta(): String = carpeta?.absolutePath ?: "(sin carpeta)"
-
     private fun archivoDe(momento: Long): File? {
         val dir = carpeta ?: return null
         return File(dir, "registro-" + formatoDia.get()!!.format(Date(momento)) + ".txt")

@@ -65,4 +65,16 @@ class CodificadorDeAjustesTest {
             defecto.queContar.escrituraCache,
             decodificar(CodificadorDeAjustes.ESCRITURA_CACHE to "quizas").queContar.escrituraCache,
         )
+
+    @Test fun soloTrueYFalseEnMinusculaSonBooleanosValidos() {
+        for (malo in listOf("TRUE", "FALSE", "True", "si", "1", "")) {
+            val ajustes = decodificar(
+                CodificadorDeAjustes.ESCRITURA_CACHE to malo,
+                CodificadorDeAjustes.LECTURA_CACHE to malo,
+            )
+            assertEquals(defecto.queContar, ajustes.queContar)
+        }
+        val validos = decodificar(CodificadorDeAjustes.ESCRITURA_CACHE to "false", CodificadorDeAjustes.LECTURA_CACHE to "false")
+        assertEquals(QueContar(escrituraCache = false, lecturaCache = false), validos.queContar)
+    }
 }

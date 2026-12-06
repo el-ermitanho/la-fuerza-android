@@ -92,7 +92,7 @@ class UsoAnthropicTest {
     @Test fun topeDePaginas() {
         val t = TransporteFalso(listOf({ Respuesta(200, pagina(1, "sigue")) }))
         assertEquals(Uso.NoLeido(Falla.RESPUESTA_INVALIDA), uso(t))
-        assertEquals(UsoAnthropic.MAX_PAGINAS, t.urls.size)
+        assertEquals(10, t.urls.size)
     }
 
     @Test fun falloEnPaginaPosteriorDescartaTodo() {
@@ -130,5 +130,26 @@ class UsoAnthropicTest {
     @Test fun laClaveNoApareceEnElResultado() {
         val t = codigo(401)
         assertFalse(uso(t).toString().contains(clavePrueba))
+    }
+
+    @Test fun bordesDeLosCodigosDeEstado() {
+        assertEquals(Falla.RESPUESTA_INVALIDA, UsoAnthropic.falla(199))
+        assertNull(UsoAnthropic.falla(200))
+        assertNull(UsoAnthropic.falla(299))
+        assertEquals(Falla.RESPUESTA_INVALIDA, UsoAnthropic.falla(300))
+        assertEquals(Falla.RESPUESTA_INVALIDA, UsoAnthropic.falla(499))
+        assertEquals(Falla.SERVIDOR, UsoAnthropic.falla(500))
+        assertEquals(Falla.SERVIDOR, UsoAnthropic.falla(599))
+        assertEquals(Falla.RESPUESTA_INVALIDA, UsoAnthropic.falla(600))
+    }
+
+    @Test fun unaRespuesta299SeLeeComoExito() {
+        assertEquals(Uso.Leido(Tokens(salida = 5)), uso(codigo(299, pagina(5))))
+    }
+
+    @Test fun lasRespuestas599y600SeClasifican() {
+        assertEquals(Uso.NoLeido(Falla.SERVIDOR), uso(codigo(599)))
+        assertEquals(Uso.NoLeido(Falla.RESPUESTA_INVALIDA), uso(codigo(600)))
+        assertEquals(Uso.NoLeido(Falla.RESPUESTA_INVALIDA), uso(codigo(300)))
     }
 }

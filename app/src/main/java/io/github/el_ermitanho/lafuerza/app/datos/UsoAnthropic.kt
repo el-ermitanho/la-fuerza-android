@@ -84,7 +84,7 @@ class UsoAnthropic(
 
         /** Null si el código es 2xx; de lo contrario, la falla correspondiente. */
         fun falla(codigo: Int): Falla? = when {
-            codigo in 200..299 -> null
+            esExito(codigo) -> null
             codigo == 401 -> Falla.CLAVE_RECHAZADA
             codigo == 403 -> Falla.SIN_PERMISO
             codigo == 429 -> Falla.LIMITE_DE_PETICIONES

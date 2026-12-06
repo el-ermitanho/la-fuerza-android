@@ -70,4 +70,84 @@ class JsonTest {
     @Test fun rechazaDocumentoGigante() {
         invalido("\"" + "a".repeat(Json.MAX_CARACTERES) + "\"")
     }
+
+    @Test fun cadaEscapeSimple() {
+        assertEquals("\"", Json.parsear("\"\\\"\""))
+        assertEquals("\\", Json.parsear("\"\\\\\""))
+        assertEquals("/", Json.parsear("\"\\/\""))
+        assertEquals("\b", Json.parsear("\"\\b\""))
+        assertEquals("\u000C", Json.parsear("\"\\f\""))
+        assertEquals("\n", Json.parsear("\"\\n\""))
+        assertEquals("\r", Json.parsear("\"\\r\""))
+        assertEquals("\t", Json.parsear("\"\\t\""))
+    }
+
+    @Test fun escapeUnicodeConMayusculasMinusculasYCeros() {
+        assertEquals("\u00e9", Json.parsear("\"\\u00e9\""))
+        assertEquals("\u00E9", Json.parsear("\"\\u00E9\""))
+        assertEquals("\u0000", Json.parsear("\"\\u0000\""))
+        assertEquals("\uFFFF", Json.parsear("\"\\uFFFF\""))
+        assertEquals("aAb", Json.parsear("\"a\\u0041b\""))
+    }
+
+    @Test fun escapesInvalidos() {
+        invalido("\"\\a\"")
+        invalido("\"\\x\"")
+        invalido("\"\\U0041\"")
+        invalido("\"\\ \"")
+        invalido("\"\\u12G4\"")
+        invalido("\"\\uZZZZ\"")
+        invalido("\"\\u+123\"")
+        invalido("\"\\u-001\"")
+        invalido("\"\\u12\"")
+        invalido("\"\\u")
+        invalido("\"\\")
+    }
+
+    @Test fun literalesValidos() {
+        assertEquals(true, Json.parsear("true"))
+        assertEquals(false, Json.parsear(" false "))
+        assertNull(Json.parsear("null"))
+    }
+
+    @Test fun literalesRotos() {
+        invalido("tru")
+        invalido("trux")
+        invalido("fals")
+        invalido("nul")
+        invalido("True")
+        invalido("NULL")
+        invalido("nan")
+    }
+
+    @Test fun numerosValidos() {
+        assertEquals(0L, Json.parsear("0"))
+        assertEquals(0L, Json.parsear("-0"))
+        assertEquals(9223372036854775807L, Json.parsear("9223372036854775807"))
+        assertEquals(9.223372036854775808E18, Json.parsear("9223372036854775808"))
+        assertEquals(100.0, Json.parsear("1E2"))
+        assertEquals(0.015, Json.parsear("1.5e-2"))
+        assertEquals(10.0, Json.parsear("1e+1"))
+        assertEquals(listOf(1L, 2L), Json.parsear("[1,2]"))
+    }
+
+    @Test fun numerosRotos() {
+        invalido("-")
+        invalido("+1")
+        invalido(".5")
+        invalido("1e")
+        invalido("1e+")
+        invalido("0x10")
+        invalido("1.2.3")
+        invalido("--1")
+        invalido("NaN")
+        invalido("Infinity")
+        invalido("1-2")
+    }
+
+    @Test fun soloBlancosEsFinInesperado() {
+        invalido("   ")
+        invalido("[1,")
+        invalido("{\"a\"")
+    }
 }

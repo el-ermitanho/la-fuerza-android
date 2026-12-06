@@ -141,7 +141,10 @@ private class AnalizadorJson(private val texto: String) {
 
     private fun unicode(): Char {
         if (i + 4 > texto.length) fallar("unicode truncado")
-        val codigo = texto.substring(i, i + 4).toIntOrNull(16) ?: fallar("unicode inválido")
+        val cifras = texto.substring(i, i + 4)
+        // toIntOrNull acepta signos («+123», «-001»): se exigen exactamente cuatro cifras hexadecimales.
+        if (!cifras.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) fallar("unicode inválido")
+        val codigo = cifras.toInt(16)
         i += 4
         return codigo.toChar()
     }

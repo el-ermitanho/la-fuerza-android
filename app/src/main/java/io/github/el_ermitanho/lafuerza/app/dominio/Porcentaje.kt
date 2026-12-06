@@ -17,7 +17,6 @@ value class Porcentaje private constructor(val valor: Double) {
     companion object {
         private const val CIEN = 100.0
 
-        val CERO = Porcentaje(0.0)
         val COMPLETO = Porcentaje(CIEN)
 
         fun de(parte: Double, total: Double): Porcentaje {

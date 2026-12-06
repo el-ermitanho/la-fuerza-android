@@ -97,4 +97,13 @@ class VentanaSemanalTest {
         assertEquals(en("2026-12-07T00:00:00"), lunes.inicio(en("2026-12-07T00:00:00")))
         assertEquals(en("2026-11-30T00:00:00"), lunes.inicio(en("2026-12-06T23:59:59")))
     }
+
+    @Test
+    fun `con reinicio en hora inexistente la semana anterior conserva su hora`() {
+        val madrid = ZoneId.of("Europe/Madrid")
+        // 29 mar 2026 02:30 no existe en Madrid (salta de 02:00 a 03:00): ese domingo el reinicio cae a las 03:30.
+        val ventanaMadrid = VentanaSemanal(Reinicio(DayOfWeek.SUNDAY, LocalTime.of(2, 30), madrid))
+        assertEquals(en("2026-03-22T02:30:00", madrid), ventanaMadrid.inicio(en("2026-03-23T12:00:00", madrid)))
+        assertEquals(en("2026-03-29T03:30:00", madrid), ventanaMadrid.fin(en("2026-03-23T12:00:00", madrid)))
+    }
 }

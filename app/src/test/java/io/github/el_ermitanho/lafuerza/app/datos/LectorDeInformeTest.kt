@@ -92,4 +92,15 @@ class LectorDeInformeTest {
             assertFalse(e.message!!.contains("secreto-visible"))
         }
     }
+
+    @Test fun elTopeExactoEsValidoYUnoMasNo() {
+        assertEquals(Tokens(salida = 1_000_000_000_000_000L), LectorDeInforme.leer(resultado(""""output_tokens":1000000000000000""")).tokens)
+        invalido(resultado(""""output_tokens":1000000000000001"""))
+        invalido(resultado(""""uncached_input_tokens":1000000000000001"""))
+    }
+
+    @Test fun ceroExplicitoSeAcepta() {
+        assertEquals(Tokens(), LectorDeInforme.leer(resultado(""""output_tokens":0,"uncached_input_tokens":0""")).tokens)
+        assertEquals(Tokens(), LectorDeInforme.leer(resultado(""""cache_creation":{"ephemeral_5m_input_tokens":0}""")).tokens)
+    }
 }
