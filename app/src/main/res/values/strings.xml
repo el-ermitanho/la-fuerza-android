@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">La Fuerza</string>
+
+    <!-- Widget -->
+    <string name="widget_titulo">La Fuerza</string>
+    <string name="widget_descripcion">Tokens usados y tiempo transcurrido de tu semana.</string>
+    <string name="etiqueta_tokens">Tokens</string>
+    <string name="etiqueta_semana">Semana</string>
+    <string name="sin_valor">—</string>
+    <string name="reinicia">Reinicia %1$s %2$s</string>
+
+    <string name="ritmo_parejo">Parejo</string>
+    <string name="ritmo_adelantado">Vas adelantado</string>
+    <string name="ritmo_holgado">Te sobra</string>
+    <string name="ritmo_agotado">Presupuesto agotado</string>
+
+    <string name="motivo_sin_datos">Sin datos aún</string>
+    <string name="motivo_sin_presupuesto">Sin presupuesto</string>
+    <string name="motivo_sin_clave">Sin clave</string>
+    <string name="motivo_clave_rechazada">Clave rechazada</string>
+    <string name="motivo_sin_permiso">Clave sin permiso</string>
+    <string name="motivo_limite">Límite de peticiones</string>
+    <string name="motivo_sin_conexion">Sin conexión</string>
+    <string name="motivo_respuesta_invalida">Respuesta inválida</string>
+    <string name="motivo_servidor">Error del servidor</string>
+
+    <!-- Pantalla de ajustes -->
+    <string name="aviso_clave">Usa una clave de administrador creada solo para esta app y revócala si pierdes el teléfono.</string>
+    <string name="campo_clave">Clave de la API</string>
+    <string name="clave_guardada">Clave guardada ✓</string>
+    <string name="boton_guardar">Guardar</string>
+    <string name="boton_borrar_clave">Borrar clave</string>
+    <string name="campo_presupuesto">Presupuesto semanal en tokens (vacío = sin presupuesto)</string>
+    <string name="campo_zona">Zona horaria</string>
+    <string name="boton_zona_del_telefono">Usar la zona del teléfono</string>
+    <string name="contar_escrituras_cache">Contar escrituras de caché</string>
+    <string name="contar_lecturas_cache">Contar lecturas de caché</string>
+    <string name="boton_guardar_ajustes">Guardar ajustes</string>
+    <string name="boton_actualizar_ahora">Actualizar ahora</string>
+
+    <string name="mensaje_clave_guardada">Clave guardada.</string>
+    <string name="mensaje_clave_borrada">Clave borrada.</string>
+    <string name="mensaje_clave_invalida">La clave no puede estar vacía ni pasar de 512 caracteres.</string>
+    <string name="mensaje_clave_no_guardada">No se pudo guardar la clave en este teléfono.</string>
+    <string name="mensaje_ajustes_guardados">Ajustes guardados.</string>
+    <string name="mensaje_presupuesto_invalido">El presupuesto debe ser un número entero mayor que cero.</string>
+    <string name="mensaje_zona_invalida">La zona horaria no existe (ejemplo: America/Bogota).</string>
+</resources>
