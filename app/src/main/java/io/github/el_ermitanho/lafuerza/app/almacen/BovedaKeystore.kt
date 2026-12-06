@@ -5,15 +5,20 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 interface BovedaDeClave {
-    /** La clave, o null si no hay o no se pudo descifrar (en ese caso se borra). Nunca lanza. */
+    /**
+     * La clave, o null si no hay o no se pudo descifrar. Nunca lanza. Solo se borra si ya no se puede
+     * recuperar (datos alterados, llave perdida o invalidada); un fallo pasajero del Keystore no la destruye.
+     */
     fun leer(): String?
 
     /** @throws IllegalArgumentException si la clave está vacía o pasa de [ValidadorDeClave.LARGO_MAXIMO]. */
@@ -21,6 +26,9 @@ interface BovedaDeClave {
     fun borrar()
     fun hayClave(): Boolean
 }
+
+/** La llave del Keystore ya no existe (se desinstaló o se borró): lo cifrado no se puede recuperar. */
+private class LlavePerdida : GeneralSecurityException("Llave perdida")
 
 /** Clave cifrada con AES-256-GCM; la llave vive en el Android Keystore y nunca sale de él. */
 class BovedaKeystore(context: Context) : BovedaDeClave {
@@ -32,10 +40,18 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
         val cifrado = preferencias.getString(CAMPO_CIFRADO, null) ?: return null
         return try {
             descifrar(decodificar(iv), decodificar(cifrado))
+        } catch (e: AEADBadTagException) {
+            borrarTodo()
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            borrarTodo()
+        } catch (e: LlavePerdida) {
+            borrarTodo()
+        } catch (e: IllegalArgumentException) {
+            borrarTodo() // Base64 dañado: lo guardado no sirve.
         } catch (e: GeneralSecurityException) {
-            borrarTodo()
+            null // Pasajero: se vuelve a intentar en la siguiente lectura.
         } catch (e: RuntimeException) {
-            borrarTodo()
+            null
         }
     }
 
@@ -83,7 +99,7 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
     private fun llave(crearSiFalta: Boolean = true): SecretKey {
         val existente = almacenDeLlaves().getKey(ALIAS, null) as? SecretKey
         if (existente != null) return existente
-        if (!crearSiFalta) throw GeneralSecurityException("Llave perdida")
+        if (!crearSiFalta) throw LlavePerdida()
         return crearLlave()
     }
 

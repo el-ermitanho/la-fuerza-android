@@ -32,6 +32,10 @@ class UsoAnthropic(
             Uso.NoLeido(Falla.RESPUESTA_INVALIDA)
         } catch (e: IOException) {
             Uso.NoLeido(Falla.SIN_CONEXION)
+        } catch (e: ArithmeticException) {
+            Uso.NoLeido(Falla.RESPUESTA_INVALIDA) // Totales que no caben en un Long.
+        } catch (e: IllegalArgumentException) {
+            Uso.NoLeido(Falla.RESPUESTA_INVALIDA) // Datos imposibles; nunca debe tumbar el trabajo.
         }
     }
 

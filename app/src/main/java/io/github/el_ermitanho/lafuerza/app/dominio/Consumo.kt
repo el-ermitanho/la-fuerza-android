@@ -13,17 +13,18 @@ data class Tokens(
         }
     }
 
+    /** @throws ArithmeticException si la suma no cabe en un Long (respuesta absurda). */
     operator fun plus(otro: Tokens) = Tokens(
-        entradaSinCache + otro.entradaSinCache,
-        escrituraCache + otro.escrituraCache,
-        lecturaCache + otro.lecturaCache,
-        salida + otro.salida,
+        Math.addExact(entradaSinCache, otro.entradaSinCache),
+        Math.addExact(escrituraCache, otro.escrituraCache),
+        Math.addExact(lecturaCache, otro.lecturaCache),
+        Math.addExact(salida, otro.salida),
     )
 
     fun total(queContar: QueContar): Long {
-        var suma = entradaSinCache + salida
-        if (queContar.escrituraCache) suma += escrituraCache
-        if (queContar.lecturaCache) suma += lecturaCache
+        var suma = Math.addExact(entradaSinCache, salida)
+        if (queContar.escrituraCache) suma = Math.addExact(suma, escrituraCache)
+        if (queContar.lecturaCache) suma = Math.addExact(suma, lecturaCache)
         return suma
     }
 

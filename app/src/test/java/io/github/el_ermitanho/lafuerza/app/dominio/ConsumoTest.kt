@@ -39,6 +39,12 @@ class ConsumoTest {
     }
 
     @Test
+    fun `una suma que no cabe en un Long se rechaza en vez de dar negativo`() {
+        assertThrows(ArithmeticException::class.java) { Tokens(salida = Long.MAX_VALUE) + Tokens(salida = 1) }
+        assertThrows(ArithmeticException::class.java) { Tokens(entradaSinCache = Long.MAX_VALUE, salida = 1).total(QueContar()) }
+    }
+
+    @Test
     fun `no acepta tokens negativos`() {
         assertThrows(IllegalArgumentException::class.java) { Tokens(salida = -1) }
     }

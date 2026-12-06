@@ -55,6 +55,13 @@ class UsoAnthropicTest {
         )
     }
 
+    @Test fun totalesQueNoCabenEnUnLongSonRespuestaInvalida() {
+        val enorme = 900_000_000_000_000L // bajo el tope por campo, pero muchas filas desbordan la suma
+        val filas = (1..20_000).joinToString(",") { """{"output_tokens":$enorme}""" }
+        val cuerpo = """{"data":[{"starting_at":"a","ending_at":"b","results":[$filas]}],"has_more":false,"next_page":null}"""
+        assertEquals(Uso.NoLeido(Falla.RESPUESTA_INVALIDA), uso(TransporteFalso(listOf({ Respuesta(200, cuerpo) }))))
+    }
+
     @Test fun cabecerasCorrectas() {
         val t = TransporteFalso(listOf({ Respuesta(200, pagina(1)) }))
         uso(t)

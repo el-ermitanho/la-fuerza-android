@@ -25,9 +25,12 @@ object Programador {
             .enqueueUniquePeriodicWork(TRABAJO_PERIODICO, ExistingPeriodicWorkPolicy.KEEP, peticion)
     }
 
-    /** Ahora mismo, también sin red: el tiempo de la semana se recalcula igual. */
+    /**
+     * Ahora mismo, también sin red: el tiempo de la semana se recalcula igual.
+     * KEEP: tocar el widget muchas veces seguidas no multiplica las consultas a la API.
+     */
     fun actualizarYa(context: Context) {
         WorkManager.getInstance(context)
-            .enqueueUniqueWork(TRABAJO_INMEDIATO, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<ActualizarWorker>().build())
+            .enqueueUniqueWork(TRABAJO_INMEDIATO, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ActualizarWorker>().build())
     }
 }

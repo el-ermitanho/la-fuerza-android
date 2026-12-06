@@ -2,6 +2,7 @@ package io.github.el_ermitanho.lafuerza.app.ui
 
 import android.app.TimePickerDialog
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,8 @@ import java.time.LocalTime
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La pantalla maneja una clave de administrador: fuera de capturas y de la vista de recientes.
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             LaFuerzaTema {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -82,7 +85,7 @@ private fun SeccionDeClave(vm: AjustesViewModel) {
         label = { Text(stringResource(R.string.campo_clave)) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
     if (f.hayClaveGuardada) Text(stringResource(R.string.clave_guardada))

@@ -7,7 +7,11 @@ import org.junit.Test
 class ValidadorDeClaveTest {
     private val maximo = ValidadorDeClave.LARGO_MAXIMO
 
-    @Test fun recortaEspaciosDeLosBordes() = assertEquals("abc def", ValidadorDeClave.limpiar("  abc def \n"))
+    @Test fun recortaEspaciosDeLosBordes() = assertEquals("abc-def", ValidadorDeClave.limpiar("  abc-def \n"))
+    // Una cabecera HTTP no admite estos caracteres: la pila de red lanzaría y el widget quedaría congelado.
+    @Test fun rechazaEspaciosInternos() = assertNull(ValidadorDeClave.limpiar("abc def"))
+    @Test fun rechazaSaltosDeLineaInternos() = assertNull(ValidadorDeClave.limpiar("abc\ndef"))
+    @Test fun rechazaLetrasNoAscii() = assertNull(ValidadorDeClave.limpiar("clavé"))
     @Test fun rechazaVacio() = assertNull(ValidadorDeClave.limpiar(""))
     @Test fun rechazaSoloEspacios() = assertNull(ValidadorDeClave.limpiar("   \t "))
     @Test fun aceptaElLargoMaximo() = assertEquals(maximo, ValidadorDeClave.limpiar("x".repeat(maximo))?.length)
