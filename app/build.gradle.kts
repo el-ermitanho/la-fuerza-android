@@ -10,7 +10,12 @@ val releaseKeystore = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { file(it).
 
 android {
     namespace = "io.github.el_ermitanho.lafuerza.app"
-    compileSdk = 37
+    // Compose 1.13 exige compilar contra Android 37.1 (API menor de la QPR).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.el_ermitanho.lafuerza.app"
