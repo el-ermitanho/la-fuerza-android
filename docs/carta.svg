@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 460" width="280" height="460"><defs><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a5c"/><stop offset="1" stop-color="#f4a582"/></linearGradient><linearGradient id="d2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4a582"/><stop offset="1" stop-color="#1f2a5c"/></linearGradient><clipPath id="c"><rect width="280" height="460" rx="20"/></clipPath></defs><g clip-path="url(#c)"><rect width="280" height="460" fill="url(#d)"/><rect y="346" width="280" height="114" fill="url(#d2)"/>
+<path d="M0 346 Q70 318 140 334 Q210 350 280 326 V346 Z" fill="#1f2a5c" opacity="0.35"/>
+<!-- el lazo infinito sobre la cabeza, como en la carta clásica -->
+<path d="M110 82 C100 68 78 68 78 82 C78 96 100 96 110 82 C120 68 142 68 142 82 C142 96 120 96 110 82 Z" fill="none" stroke="#f4a582" stroke-width="4"/>
+<!-- la figura (izquierda) -->
+<circle cx="110" cy="122" r="16" fill="#1f2a5c"/>
+<path d="M110 140 C86 146 78 178 82 214 L74 330 H146 L136 214 C140 186 134 150 110 140 Z" fill="#1f2a5c"/>
+<path d="M128 176 C150 186 166 196 176 206" stroke="#1f2a5c" stroke-width="10" stroke-linecap="round" fill="none"/>
+<!-- el león, sereno (derecha) -->
+<path d="M238.0 232.0 L227.0 239.8 L232.6 252.0 L219.2 253.2 L218.0 266.6 L205.8 261.0 L198.0 272.0 L190.2 261.0 L178.0 266.6 L176.8 253.2 L163.4 252.0 L169.0 239.8 L158.0 232.0 L169.0 224.2 L163.4 212.0 L176.8 210.8 L178.0 197.4 L190.2 203.0 L198.0 192.0 L205.8 203.0 L218.0 197.4 L219.2 210.8 L232.6 212.0 L227.0 224.2 Z" fill="#1f2a5c"/>
+<circle cx="182" cy="212" r="6" fill="#f4a582" opacity="0.9"/><circle cx="214" cy="212" r="6" fill="#f4a582" opacity="0.9"/>
+<ellipse cx="198" cy="236" rx="18" ry="20" fill="#f4a582" opacity="0.9"/>
+<path d="M188 230 Q191 227 194 230 M202 230 Q205 227 208 230" stroke="#1f2a5c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<path d="M194 240 H202 L198 245 Z" fill="#1f2a5c"/>
+<path d="M198 245 V249 M198 249 Q193 252 190 249 M198 249 Q203 252 206 249" stroke="#1f2a5c" stroke-width="2" fill="none" stroke-linecap="round"/>
+<path d="M170 262 C166 290 176 318 184 330 H236 C244 312 246 284 226 262 Z" fill="#1f2a5c"/>
+<!-- las dos barras: tokens y semana -->
+<rect x="56" y="362" width="168" height="18" rx="9" fill="#1f2a5c" stroke="#f4a582" stroke-width="2.5"/>
+<rect x="61" y="367" width="104" height="8" rx="4" fill="#f4a582"/>
+<rect x="56" y="392" width="168" height="18" rx="9" fill="#1f2a5c" stroke="#f4a582" stroke-width="2.5"/>
+<rect x="61" y="397" width="70" height="8" rx="4" fill="#f4a582"/>
+<path d="M44 150L45.5 153.5L49 155L45.5 156.5L44 160L42.5 156.5L39 155L42.5 153.5Z" fill="#f4a582"/><path d="M238 120L239.5 123.5L243 125L239.5 126.5L238 130L236.5 126.5L233 125L236.5 123.5Z" fill="#f4a582"/>
+<text x="140" y="40" text-anchor="middle" fill="#f4a582" font-family="'Helvetica Neue', Arial, sans-serif" font-size="16" letter-spacing="7" font-weight="bold">VIII</text><text x="140" y="452" text-anchor="middle" fill="#f4a582" font-family="'Helvetica Neue', Arial, sans-serif" font-size="18" letter-spacing="8" font-weight="bold">LA FUERZA</text></g></svg>
