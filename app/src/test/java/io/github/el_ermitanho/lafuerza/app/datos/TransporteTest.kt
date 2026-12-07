@@ -49,3 +49,28 @@ class TransporteTest {
         assertFalse(esExito(300))
     }
 }
+
+class UrlPermitidaTest {
+    @Test fun aceptaHttpsAlHostPermitido() {
+        assertEquals("api.github.com", exigirUrlPermitida("https://api.github.com/repos/a/b/contents/c", "api.github.com").host)
+    }
+
+    @Test fun rechazaHttp() {
+        try { exigirUrlPermitida("http://api.github.com/x", "api.github.com"); fail("debía fallar") } catch (e: IOException) { }
+    }
+
+    @Test fun rechazaOtroHost() {
+        try { exigirUrlPermitida("https://api.github.com.evil.example/x", "api.github.com"); fail("debía fallar") } catch (e: IOException) { }
+        try { exigirUrlPermitida("https://github.com/x", "api.github.com"); fail("debía fallar") } catch (e: IOException) { }
+    }
+
+    @Test fun rechazaCredencialesEnLaUrl() {
+        try { exigirUrlPermitida("https://yo@api.github.com/x", "api.github.com"); fail("debía fallar") } catch (e: IOException) { }
+    }
+
+    @Test fun rechazaOtroPuerto() {
+        try { exigirUrlPermitida("https://api.github.com:8443/x", "api.github.com"); fail("debía fallar") } catch (e: IOException) { }
+    }
+
+    @Test fun laRespuestaSinCabecerasDaMapaVacio() = assertEquals(emptyMap<String, String>(), Respuesta(200, "").cabeceras)
+}

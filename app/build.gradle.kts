@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.el_ermitanho.lafuerza.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = versionCodeCi ?: 1
-        versionName = "0.1.0"
+        versionCode = versionCodeCi ?: 2
+        versionName = "0.2.0"
     }
 
     signingConfigs {

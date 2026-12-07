@@ -55,4 +55,19 @@ class RegistroTest {
         assertTrue(tapado.contains("intento con ***"))
         assertEquals("12-06 10:00:01.000 D/Red(123): conectado", Registro.ocultarSecretos("12-06 10:00:01.000 D/Red(123): conectado"))
     }
+
+    @Test fun `tapa los tokens de GitHub`() {
+        // Armados por partes: un literal con forma de token real dispara el Secret scanning de GitHub.
+        val finoGrano = "github_" + "pat_" + "11ABCDEFG0" + "a".repeat(12) + "_" + "b".repeat(59)
+        for (prefijo in listOf("ghp", "gho", "ghs", "ghu", "ghr")) {
+            val clasico = prefijo + "_" + "Z9".repeat(18)
+            assertEquals("token=*** listo", Registro.ocultarSecretos("token=$clasico listo"))
+        }
+        assertEquals("HTTP 401 con *** en la cabecera", Registro.ocultarSecretos("HTTP 401 con $finoGrano en la cabecera"))
+        assertEquals("Authorization: ***", Registro.ocultarSecretos("Authorization: $finoGrano"))
+    }
+
+    @Test fun `no tapa palabras comunes parecidas`() {
+        assertEquals("ghp_corto y github_pat_ sin cuerpo", Registro.ocultarSecretos("ghp_corto y github_pat_ sin cuerpo"))
+    }
 }

@@ -38,11 +38,13 @@ object Registro {
 
     /**
      * Valores que parecen secretos aunque la clave no lo diga (auditoría del 3 dic 2026): PAT de Azure
-     * (52 caracteres base32 o 84 alfanuméricos), encabezados Basic/Bearer, llaves de Google (AIza…) y
-     * claves de Anthropic (sk-ant-…), que es la que guarda La Fuerza.
+     * (52 caracteres base32 o 84 alfanuméricos), encabezados Basic/Bearer, llaves de Google (AIza…),
+     * claves de Anthropic (sk-ant-…) y tokens de GitHub (github_pat_…, ghp_/gho_/ghs_/ghu_/ghr_…),
+     * que es lo que guarda La Fuerza desde la 0.2.
      */
     private val valoresSecretos = Regex(
-        "\\b[a-z2-7]{52}\\b|\\b[A-Za-z0-9]{84}\\b|(?i:\\b(?:basic|bearer)\\s+)[A-Za-z0-9+/=._~-]{16,}|\\bAIza[0-9A-Za-z_-]{20,}|\\bsk-ant-[0-9A-Za-z_-]{8,}",
+        "\\b[a-z2-7]{52}\\b|\\b[A-Za-z0-9]{84}\\b|(?i:\\b(?:basic|bearer)\\s+)[A-Za-z0-9+/=._~-]{16,}|\\bAIza[0-9A-Za-z_-]{20,}|\\bsk-ant-[0-9A-Za-z_-]{8,}" +
+            "|\\bgithub_pat_[0-9A-Za-z_]{20,}|\\bgh[pousr]_[0-9A-Za-z]{20,}",
     )
 
     /** Reemplaza por *** lo que parezca un token dentro de un texto. Público para probarlo. */
