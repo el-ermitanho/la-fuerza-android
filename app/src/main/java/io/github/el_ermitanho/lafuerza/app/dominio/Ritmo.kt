@@ -1,29 +1,29 @@
 package io.github.el_ermitanho.lafuerza.app.dominio
 
 /**
- * Cómo va el gasto frente al tiempo: si ya pasó el 40 % de la semana y se usó
- * el 60 % del presupuesto, se va 20 puntos adelantado.
+ * Cómo va el uso de la suscripción frente al tiempo: si ya pasó el 40 % de la semana y se usó
+ * el 60 % del límite semanal, se va 20 puntos adelantado.
  */
 enum class Ritmo {
-    /** Se gasta más despacio que el tiempo. */
+    /** Se usa más despacio que el tiempo. */
     HOLGADO,
 
-    /** Gasto y tiempo van parejos. */
+    /** Uso y tiempo van parejos. */
     PAREJO,
 
-    /** Se gasta más rápido que el tiempo. */
+    /** Se usa más rápido que el tiempo. */
     ADELANTADO,
 
-    /** Ya se usó todo el presupuesto. */
+    /** Ya se usó todo el límite de la semana. */
     AGOTADO;
 
     companion object {
         /** Puntos de diferencia que todavía cuentan como «parejo». */
         const val TOLERANCIA_PUNTOS = 5.0
 
-        fun de(tokens: Porcentaje, tiempo: Porcentaje): Ritmo {
-            if (tokens.valor >= Porcentaje.COMPLETO.valor) return AGOTADO
-            val diferencia = tokens.valor - tiempo.valor
+        fun de(usado: Porcentaje, tiempo: Porcentaje): Ritmo {
+            if (usado.valor >= Porcentaje.COMPLETO.valor) return AGOTADO
+            val diferencia = usado.valor - tiempo.valor
             return when {
                 diferencia > TOLERANCIA_PUNTOS -> ADELANTADO
                 diferencia < -TOLERANCIA_PUNTOS -> HOLGADO

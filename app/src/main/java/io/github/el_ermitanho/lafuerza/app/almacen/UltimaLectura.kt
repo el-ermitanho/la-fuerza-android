@@ -1,87 +1,80 @@
 package io.github.el_ermitanho.lafuerza.app.almacen
 
-import io.github.el_ermitanho.lafuerza.app.casos.Consumo
 import io.github.el_ermitanho.lafuerza.app.casos.Falla
-import io.github.el_ermitanho.lafuerza.app.casos.Medicion
+import io.github.el_ermitanho.lafuerza.app.casos.Uso
+import io.github.el_ermitanho.lafuerza.app.dominio.DatoDeUso
 import io.github.el_ermitanho.lafuerza.app.dominio.Porcentaje
-import io.github.el_ermitanho.lafuerza.app.dominio.Ritmo
+import io.github.el_ermitanho.lafuerza.app.dominio.VentanaDeUso
 import java.time.Instant
 
-/** La última medición guardada y, si la última consulta falló pero se conservó el consumo anterior, por qué. */
-data class UltimaLectura(val medicion: Medicion, val fallaReciente: Falla? = null)
+/**
+ * El último `uso.json` leído (si hay uno que mostrar), la falla de la última consulta (si falló)
+ * y cuándo se consultó. Lo que se ve se calcula al pintar, con la hora de ese momento.
+ */
+data class UltimaLectura(val dato: DatoDeUso?, val falla: Falla?, val consultadoEn: Instant)
 
 interface RepositorioDeLecturas {
     fun leer(): UltimaLectura?
     fun guardar(lectura: UltimaLectura)
 }
 
-/** Decide qué guardar: si la consulta falló por algo pasajero, se deja el consumo anterior de la misma semana. */
+/** Decide qué guardar: si la consulta falló por algo pasajero, se deja el dato anterior. */
 object CombinadorDeLecturas {
     private val FALLAS_PASAJERAS = setOf(Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR)
 
-    fun combinar(anterior: UltimaLectura?, nueva: Medicion): UltimaLectura {
-        val consumo = nueva.consumo
-        val previo = anterior?.medicion
-        val sePuedeConservar = consumo is Consumo.NoDisponible &&
-            consumo.falla in FALLAS_PASAJERAS &&
-            previo?.consumo is Consumo.Medido &&
-            previo.reinicio == nueva.reinicio
-        return if (sePuedeConservar) {
-            UltimaLectura(nueva.copy(consumo = previo!!.consumo), (consumo as Consumo.NoDisponible).falla)
-        } else {
-            UltimaLectura(nueva)
+    fun combinar(anterior: UltimaLectura?, uso: Uso, ahora: Instant): UltimaLectura = when (uso) {
+        is Uso.Leido -> UltimaLectura(uso.dato, null, ahora)
+        is Uso.NoLeido -> {
+            val conservado = anterior?.dato?.takeIf { uso.falla in FALLAS_PASAJERAS }
+            UltimaLectura(conservado, uso.falla, ahora)
         }
     }
 }
 
-/** Texto clave-valor de una lectura. Pura. Sin datos sensibles. Dato corrupto → null. */
+/** Texto clave-valor de una lectura. Pura. Sin datos sensibles. Dato corrupto o del formato 0.1 → null. */
 object CodificadorDeLectura {
-    const val TIEMPO = "tiempo"
-    const val REINICIO = "reinicio"
-    const val MEDIDO_EN = "medido_en"
-    const val TOKENS = "tokens"
-    const val PORCENTAJE = "porcentaje"
-    const val RITMO = "ritmo"
+    const val SEMANA_PORCENTAJE = "semana_porcentaje"
+    const val SEMANA_REINICIA = "semana_reinicia"
+    const val SESION_PORCENTAJE = "sesion_porcentaje"
+    const val SESION_REINICIA = "sesion_reinicia"
+    const val ACTUALIZADO = "actualizado"
     const val FALLA = "falla"
-    const val FALLA_RECIENTE = "falla_reciente"
-    private const val BASE_PORCENTAJE = 100.0
+    const val CONSULTADO_EN = "consultado_en"
 
-    fun codificar(lectura: UltimaLectura): Map<String, String> = buildMap {
-        val m = lectura.medicion
-        put(TIEMPO, m.tiempo.valor.toString())
-        put(REINICIO, m.reinicio.toEpochMilli().toString())
-        put(MEDIDO_EN, m.medidoEn.toEpochMilli().toString())
-        putAll(codificarConsumo(m.consumo))
-        lectura.fallaReciente?.let { put(FALLA_RECIENTE, it.name) }
-    }
-
-    fun decodificar(datos: Map<String, String>): UltimaLectura? = siEsValido {
-        val medicion = Medicion(
-            tiempo = porcentaje(datos.getValue(TIEMPO)),
-            consumo = decodificarConsumo(datos),
-            reinicio = Instant.ofEpochMilli(datos.getValue(REINICIO).toLong()),
-            medidoEn = Instant.ofEpochMilli(datos.getValue(MEDIDO_EN).toLong()),
-        )
-        UltimaLectura(medicion, datos[FALLA_RECIENTE]?.let { Falla.valueOf(it) })
-    }
-
-    private fun codificarConsumo(consumo: Consumo): Map<String, String> = when (consumo) {
-        is Consumo.NoDisponible -> mapOf(FALLA to consumo.falla.name)
-        is Consumo.Medido -> buildMap {
-            put(TOKENS, consumo.tokens.toString())
-            consumo.porcentaje?.let { put(PORCENTAJE, it.valor.toString()) }
-            consumo.ritmo?.let { put(RITMO, it.name) }
+    fun codificar(l: UltimaLectura): Map<String, String> = buildMap {
+        put(CONSULTADO_EN, l.consultadoEn.toEpochMilli().toString())
+        l.falla?.let { put(FALLA, it.name) }
+        l.dato?.let { dato ->
+            put(ACTUALIZADO, dato.actualizado.toEpochMilli().toString())
+            dato.semana?.let { putAll(ventana(it, SEMANA_PORCENTAJE, SEMANA_REINICIA)) }
+            dato.sesion?.let { putAll(ventana(it, SESION_PORCENTAJE, SESION_REINICIA)) }
         }
     }
 
-    private fun decodificarConsumo(datos: Map<String, String>): Consumo {
-        datos[FALLA]?.let { return Consumo.NoDisponible(Falla.valueOf(it)) }
-        return Consumo.Medido(
-            tokens = datos.getValue(TOKENS).toLong().also { require(it >= 0) },
-            porcentaje = datos[PORCENTAJE]?.let { porcentaje(it) },
-            ritmo = datos[RITMO]?.let { Ritmo.valueOf(it) },
+    fun decodificar(datos: Map<String, String>): UltimaLectura? = siEsValido {
+        UltimaLectura(
+            dato = datos[ACTUALIZADO]?.let { dato(it, datos) },
+            falla = datos[FALLA]?.let { Falla.valueOf(it) },
+            consultadoEn = instante(datos.getValue(CONSULTADO_EN)),
         )
     }
 
-    private fun porcentaje(texto: String): Porcentaje = Porcentaje.de(texto.toDouble(), BASE_PORCENTAJE)
+    private fun ventana(v: VentanaDeUso, porcentaje: String, reinicia: String) =
+        mapOf(porcentaje to v.usado.valor.toString(), reinicia to v.reinicia.toEpochMilli().toString())
+
+    private fun dato(actualizado: String, datos: Map<String, String>) = DatoDeUso(
+        semana = ventana(datos, SEMANA_PORCENTAJE, SEMANA_REINICIA),
+        sesion = ventana(datos, SESION_PORCENTAJE, SESION_REINICIA),
+        actualizado = instante(actualizado),
+    )
+
+    /** Las dos claves o ninguna; una sola es dato corrupto. */
+    private fun ventana(datos: Map<String, String>, porcentaje: String, reinicia: String): VentanaDeUso? {
+        val p = datos[porcentaje]
+        val r = datos[reinicia]
+        if (p == null && r == null) return null
+        return VentanaDeUso(Porcentaje.acotado(requireNotNull(p).toDouble()), instante(requireNotNull(r)))
+    }
+
+    private fun instante(texto: String): Instant = Instant.ofEpochMilli(texto.toLong())
 }

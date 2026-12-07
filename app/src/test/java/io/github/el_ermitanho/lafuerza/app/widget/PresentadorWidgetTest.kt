@@ -1,88 +1,96 @@
 package io.github.el_ermitanho.lafuerza.app.widget
 
 import io.github.el_ermitanho.lafuerza.app.almacen.UltimaLectura
-import io.github.el_ermitanho.lafuerza.app.casos.Consumo
 import io.github.el_ermitanho.lafuerza.app.casos.Falla
-import io.github.el_ermitanho.lafuerza.app.casos.Medicion
+import io.github.el_ermitanho.lafuerza.app.dominio.DatoDeUso
 import io.github.el_ermitanho.lafuerza.app.dominio.Porcentaje
-import io.github.el_ermitanho.lafuerza.app.dominio.Reinicio
 import io.github.el_ermitanho.lafuerza.app.dominio.Ritmo
+import io.github.el_ermitanho.lafuerza.app.dominio.VentanaDeUso
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneOffset
 
 class PresentadorWidgetTest {
-    private val reinicio = Reinicio(DayOfWeek.WEDNESDAY, LocalTime.of(21, 0), ZoneOffset.UTC)
-    private val instante = Instant.parse("2026-12-04T10:00:00Z")
+    private val reinicia = Instant.parse("2026-12-10T02:00:00Z")
+    private val mitad = reinicia.minus(Duration.ofHours(84))
 
-    private fun pct(valor: Double) = Porcentaje.de(valor, 100.0)
+    private fun dato(usado: Double? = 80.0, sesion: VentanaDeUso? = null, actualizado: Instant = mitad) =
+        DatoDeUso(usado?.let { VentanaDeUso(Porcentaje.acotado(it), reinicia) }, sesion, actualizado)
 
-    private fun lectura(consumo: Consumo, tiempo: Double = 40.0, fallaReciente: Falla? = null) =
-        UltimaLectura(Medicion(pct(tiempo), consumo, instante, instante), fallaReciente)
+    private fun lectura(d: DatoDeUso?, falla: Falla? = null) = UltimaLectura(d, falla, mitad)
 
-    private fun medido(porcentaje: Double?, ritmo: Ritmo?) =
-        Consumo.Medido(100, porcentaje?.let { pct(it) }, ritmo)
+    private fun presentar(l: UltimaLectura?, ahora: Instant = mitad) = PresentadorWidget.presentar(l, ahora)
 
-    private fun presentar(l: UltimaLectura?) = PresentadorWidget.presentar(l, reinicio)
-
-    @Test fun sinLecturaMuestraSinDatos() {
+    @Test fun `sin lectura no hay valores y el motivo es sin datos`() {
         val m = presentar(null)
+        assertNull(m.usado)
+        assertNull(m.tiempo)
         assertEquals(Motivo.SIN_DATOS, m.motivo)
-        assertEquals(BarraVista.SIN_VALOR, m.tokens)
-        assertEquals(BarraVista.SIN_VALOR, m.semana)
-        assertNull(m.ritmo)
+        assertEquals(Tono.ATENUADO, m.tono)
     }
 
-    @Test fun medicionCompletaMuestraPorcentajesRitmoYSinMotivo() {
-        val m = presentar(lectura(medido(62.9, Ritmo.ADELANTADO)))
-        assertEquals("62%", m.tokens.porcentaje)
-        assertEquals(0.629, m.tokens.fraccion.toDouble(), 0.0001)
-        assertEquals("40%", m.semana.porcentaje)
+    @Test fun `lectura buena da uso, tiempo, ritmo y tono`() {
+        val m = presentar(lectura(dato(80.0)))
+        assertEquals(80, m.usado!!.entero)
+        assertEquals(50, m.tiempo!!.entero)
         assertEquals(Ritmo.ADELANTADO, m.ritmo)
+        assertEquals(Tono.ADELANTADO, m.tono)
         assertNull(m.motivo)
+        assertEquals(reinicia, m.reinicia)
+        assertEquals(Duration.ZERO, m.actualizadoHace)
     }
 
-    @Test fun elReinicioSaleDeLosAjustes() {
-        val m = presentar(null)
-        assertEquals(DayOfWeek.WEDNESDAY, m.diaDeReinicio)
-        assertEquals("21:00", m.horaDeReinicio)
+    @Test fun `el tono sigue al ritmo`() {
+        assertEquals(Tono.HOLGADO, presentar(lectura(dato(10.0))).tono)
+        assertEquals(Tono.PAREJO, presentar(lectura(dato(50.0))).tono)
+        assertEquals(Tono.AGOTADO, presentar(lectura(dato(100.0))).tono)
     }
 
-    @Test fun sinPresupuestoMuestraGuionYMotivo() {
-        val m = presentar(lectura(medido(null, null)))
-        assertNull(m.tokens.porcentaje)
-        assertEquals(Motivo.SIN_PRESUPUESTO, m.motivo)
-        assertEquals("40%", m.semana.porcentaje)
+    @Test fun `el dato viejo se atenua pero conserva los numeros`() {
+        val m = presentar(lectura(dato(80.0)), mitad.plus(Duration.ofHours(7)))
+        assertTrue(m.viejo)
+        assertEquals(Tono.ATENUADO, m.tono)
+        assertEquals(80, m.usado!!.entero)
+        assertEquals(Duration.ofHours(7), m.actualizadoHace)
     }
 
-    @Test fun sinClaveMuestraGuionYMotivoPeroLaSemanaSigueViva() {
-        val m = presentar(lectura(Consumo.NoDisponible(Falla.SIN_CLAVE), tiempo = 73.0))
-        assertNull(m.tokens.porcentaje)
-        assertEquals(Motivo.SIN_CLAVE, m.motivo)
-        assertEquals("73%", m.semana.porcentaje)
-    }
-
-    @Test fun cadaFallaTieneSuMotivo() {
+    @Test fun `falla sin dato atenua y da su motivo`() {
         for (falla in Falla.values()) {
-            assertEquals(Motivo.valueOf(falla.name), presentar(lectura(Consumo.NoDisponible(falla))).motivo)
+            val m = presentar(lectura(null, falla))
+            assertEquals(Motivo.valueOf(falla.name), m.motivo)
+            assertNull(m.usado)
+            assertEquals(Tono.ATENUADO, m.tono)
         }
     }
 
-    @Test fun fallaRecienteConservaElPorcentajeAnteriorYAvisa() {
-        val m = presentar(lectura(medido(30.0, Ritmo.HOLGADO), fallaReciente = Falla.SIN_CONEXION))
-        assertEquals("30%", m.tokens.porcentaje)
+    @Test fun `falla pasajera con dato conserva el numero y avisa`() {
+        val m = presentar(lectura(dato(30.0), Falla.SIN_CONEXION))
+        assertEquals(30, m.usado!!.entero)
         assertEquals(Motivo.SIN_CONEXION, m.motivo)
-        assertEquals(Ritmo.HOLGADO, m.ritmo)
+        assertEquals(Tono.HOLGADO, m.tono)
     }
 
-    @Test fun presupuestoAgotadoLlenaLaBarraYMuestraElRitmo() {
-        val m = presentar(lectura(medido(130.0, Ritmo.AGOTADO)))
-        assertEquals("130%", m.tokens.porcentaje)
-        assertEquals(1.0, m.tokens.fraccion.toDouble(), 0.0001)
-        assertEquals(Ritmo.AGOTADO, m.ritmo)
+    @Test fun `dato sin ventana semanal tiene su motivo`() {
+        val m = presentar(lectura(dato(usado = null)))
+        assertNull(m.usado)
+        assertEquals(Motivo.SIN_SEMANA, m.motivo)
+        assertEquals(Tono.ATENUADO, m.tono)
+    }
+
+    @Test fun `ventana ya reiniciada marca cero y reiniciada`() {
+        val m = presentar(lectura(dato(90.0)), reinicia.plus(Duration.ofHours(1)))
+        assertTrue(m.reiniciada)
+        assertEquals(0, m.usado!!.entero)
+        assertEquals(reinicia.plus(Duration.ofDays(7)), m.reinicia)
+    }
+
+    @Test fun `la sesion vigente pasa al modelo`() {
+        val sesion = VentanaDeUso(Porcentaje.acotado(23.5), mitad.plus(Duration.ofHours(2)))
+        assertEquals(sesion, presentar(lectura(dato(sesion = sesion))).sesion)
+        assertFalse(presentar(lectura(dato())).sesion != null)
     }
 }

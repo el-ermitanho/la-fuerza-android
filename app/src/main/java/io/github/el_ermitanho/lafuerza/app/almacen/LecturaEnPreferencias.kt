@@ -3,7 +3,7 @@ package io.github.el_ermitanho.lafuerza.app.almacen
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Última lectura en las SharedPreferences privadas «ultima». */
+/** Última lectura en las SharedPreferences privadas «lectura» (la 0.1 usaba «ultima»). */
 class LecturaEnPreferencias(context: Context) : RepositorioDeLecturas {
     private val preferencias: SharedPreferences = context.applicationContext
         .getSharedPreferences(NOMBRE, Context.MODE_PRIVATE)
@@ -16,6 +16,6 @@ class LecturaEnPreferencias(context: Context) : RepositorioDeLecturas {
     fun cambios() = preferencias.cambios()
 
     private companion object {
-        const val NOMBRE = "ultima"
+        const val NOMBRE = "lectura"
     }
 }

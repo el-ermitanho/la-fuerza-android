@@ -1,116 +1,88 @@
 package io.github.el_ermitanho.lafuerza.app.almacen
 
-import io.github.el_ermitanho.lafuerza.app.casos.Consumo
 import io.github.el_ermitanho.lafuerza.app.casos.Falla
-import io.github.el_ermitanho.lafuerza.app.casos.Medicion
+import io.github.el_ermitanho.lafuerza.app.casos.Uso
+import io.github.el_ermitanho.lafuerza.app.dominio.DatoDeUso
 import io.github.el_ermitanho.lafuerza.app.dominio.Porcentaje
-import io.github.el_ermitanho.lafuerza.app.dominio.Ritmo
+import io.github.el_ermitanho.lafuerza.app.dominio.VentanaDeUso
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
 
 class CodificadorDeLecturaTest {
-    private val semanaPasada = Instant.parse("2026-12-02T00:00:00Z")
-    private val estaSemana = Instant.parse("2026-12-09T00:00:00Z")
     private val ahora = Instant.parse("2026-12-04T10:00:00Z")
-
-    private fun medido(tokens: Long = 500) = Consumo.Medido(tokens, Porcentaje.de(62.5, 100.0), Ritmo.ADELANTADO)
-
-    private fun medicion(consumo: Consumo, reinicio: Instant = estaSemana) =
-        Medicion(Porcentaje.de(40.0, 100.0), consumo, reinicio, ahora)
+    private val semana = VentanaDeUso(Porcentaje.acotado(41.2), Instant.parse("2026-12-10T02:00:00Z"))
+    private val sesion = VentanaDeUso(Porcentaje.acotado(23.5), Instant.parse("2026-12-04T12:00:00Z"))
+    private val dato = DatoDeUso(semana, sesion, Instant.parse("2026-12-04T09:50:00Z"))
 
     private fun viaje(l: UltimaLectura) = CodificadorDeLectura.decodificar(CodificadorDeLectura.codificar(l))
+    private fun buenos() = CodificadorDeLectura.codificar(UltimaLectura(dato, null, ahora))
 
-    private fun buenos() = CodificadorDeLectura.codificar(UltimaLectura(medicion(medido())))
-
-    @Test fun medidoSobreviveElViaje() {
-        val l = UltimaLectura(medicion(medido()))
+    @Test fun datoCompletoSobreviveElViaje() {
+        val l = UltimaLectura(dato, null, ahora)
         assertEquals(l, viaje(l))
     }
 
-    @Test fun medidoSinPresupuestoSobreviveElViaje() {
-        val l = UltimaLectura(medicion(Consumo.Medido(7, null, null)))
+    @Test fun datoSinVentanasSobreviveElViaje() {
+        val l = UltimaLectura(DatoDeUso(null, null, ahora), null, ahora)
         assertEquals(l, viaje(l))
     }
 
-    @Test fun fallaSobreviveElViaje() {
-        val l = UltimaLectura(medicion(Consumo.NoDisponible(Falla.SIN_CLAVE)))
+    @Test fun fallaSinDatoSobreviveElViaje() {
+        val l = UltimaLectura(null, Falla.SIN_TOKEN, ahora)
         assertEquals(l, viaje(l))
     }
 
-    @Test fun fallaRecienteSobreviveElViaje() {
-        val l = UltimaLectura(medicion(medido()), Falla.SIN_CONEXION)
+    @Test fun datoConFallaRecienteSobreviveElViaje() {
+        val l = UltimaLectura(dato, Falla.SIN_CONEXION, ahora)
         assertEquals(l, viaje(l))
     }
 
     @Test fun sinDatosDaNull() = assertNull(CodificadorDeLectura.decodificar(emptyMap()))
 
-    @Test fun tiempoCorruptoDaNull() =
-        assertNull(CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.TIEMPO to "NaN")))
+    @Test fun elFormatoViejoDeLa01DaNull() = assertNull(
+        CodificadorDeLectura.decodificar(mapOf("tiempo" to "40.0", "reinicio" to "1", "medido_en" to "1", "falla" to "SIN_CLAVE")),
+    )
+
+    @Test fun porcentajeCorruptoDaNull() =
+        assertNull(CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.SEMANA_PORCENTAJE to "NaN")))
 
     @Test fun fechaCorruptaDaNull() =
-        assertNull(CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.REINICIO to "ayer")))
+        assertNull(CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.ACTUALIZADO to "ayer")))
 
-    @Test fun ritmoCorruptoDaNull() =
-        assertNull(CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.RITMO to "VELOZ")))
+    @Test fun fallaDesconocidaDaNull() =
+        assertNull(CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.FALLA to "VELOZ")))
 
-    @Test fun tokensNegativosDanNull() =
-        assertNull(CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.TOKENS to "-1")))
+    @Test fun ventanaAMediasDaNull() =
+        assertNull(CodificadorDeLectura.decodificar(buenos() - CodificadorDeLectura.SESION_REINICIA))
+}
 
-    @Test fun consultaPasajeraFallidaConservaElConsumoDeLaMismaSemana() {
-        val anterior = UltimaLectura(medicion(medido()))
-        val r = CombinadorDeLecturas.combinar(anterior, medicion(Consumo.NoDisponible(Falla.SIN_CONEXION)))
-        assertEquals(medido(), r.medicion.consumo)
-        assertEquals(Falla.SIN_CONEXION, r.fallaReciente)
+class CombinadorDeLecturasTest {
+    private val ahora = Instant.parse("2026-12-04T10:00:00Z")
+    private val dato = DatoDeUso(VentanaDeUso(Porcentaje.acotado(41.0), ahora.plusSeconds(86_400)), null, ahora)
+    private val nuevo = dato.copy(actualizado = ahora.plusSeconds(60))
+
+    @Test fun lecturaBuenaReemplazaYLimpiaLaFalla() {
+        val anterior = UltimaLectura(dato, Falla.SERVIDOR, ahora)
+        assertEquals(UltimaLectura(nuevo, null, ahora), CombinadorDeLecturas.combinar(anterior, Uso.Leido(nuevo), ahora))
     }
 
-    @Test fun elTiempoSiempreEsElDeLaMedicionNueva() {
-        val anterior = UltimaLectura(medicion(medido()))
-        val nueva = medicion(Consumo.NoDisponible(Falla.SERVIDOR)).copy(tiempo = Porcentaje.de(41.0, 100.0))
-        assertEquals(41, CombinadorDeLecturas.combinar(anterior, nueva).medicion.tiempo.entero)
-    }
-
-    @Test fun noConservaConsumoDeOtraSemana() {
-        val anterior = UltimaLectura(medicion(medido(), reinicio = semanaPasada))
-        val nueva = medicion(Consumo.NoDisponible(Falla.LIMITE_DE_PETICIONES))
-        assertEquals(UltimaLectura(nueva), CombinadorDeLecturas.combinar(anterior, nueva))
-    }
-
-    @Test fun fallaPermanenteNoConservaNada() {
-        val anterior = UltimaLectura(medicion(medido()))
-        val nueva = medicion(Consumo.NoDisponible(Falla.CLAVE_RECHAZADA))
-        assertEquals(UltimaLectura(nueva), CombinadorDeLecturas.combinar(anterior, nueva))
-    }
-
-    @Test fun sinAnteriorGuardaLaNueva() {
-        val nueva = medicion(Consumo.NoDisponible(Falla.SIN_CONEXION))
-        assertEquals(UltimaLectura(nueva), CombinadorDeLecturas.combinar(null, nueva))
-    }
-
-    @Test fun medicionExitosaLimpiaLaFalla() {
-        val anterior = UltimaLectura(medicion(medido()), Falla.SERVIDOR)
-        assertNull(CombinadorDeLecturas.combinar(anterior, medicion(medido(900))).fallaReciente)
-    }
-
-    @Test fun tokensCeroSobreviveElViaje() {
-        val l = UltimaLectura(medicion(medido(0)))
-        assertEquals(l, viaje(l))
-        assertEquals(l, CodificadorDeLectura.decodificar(buenos() + (CodificadorDeLectura.TOKENS to "0")))
-    }
-
-    @Test fun cualquierFallaPasajeraConservaElConsumo() {
+    @Test fun cualquierFallaPasajeraConservaElDato() {
         for (pasajera in listOf(Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR)) {
-            val r = CombinadorDeLecturas.combinar(UltimaLectura(medicion(medido())), medicion(Consumo.NoDisponible(pasajera)))
-            assertEquals(medido(), r.medicion.consumo)
-            assertEquals(pasajera, r.fallaReciente)
+            val r = CombinadorDeLecturas.combinar(UltimaLectura(dato, null, ahora), Uso.NoLeido(pasajera), ahora)
+            assertEquals(UltimaLectura(dato, pasajera, ahora), r)
         }
     }
 
-    @Test fun ningunaFallaPermanenteConservaElConsumo() {
-        for (permanente in listOf(Falla.SIN_CLAVE, Falla.CLAVE_RECHAZADA, Falla.SIN_PERMISO, Falla.RESPUESTA_INVALIDA)) {
-            val nueva = medicion(Consumo.NoDisponible(permanente))
-            assertEquals(UltimaLectura(nueva), CombinadorDeLecturas.combinar(UltimaLectura(medicion(medido())), nueva))
+    @Test fun ningunaFallaPermanenteConservaElDato() {
+        val permanentes = Falla.values().toSet() - setOf(Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR)
+        for (permanente in permanentes) {
+            val r = CombinadorDeLecturas.combinar(UltimaLectura(dato, null, ahora), Uso.NoLeido(permanente), ahora)
+            assertEquals(UltimaLectura(null, permanente, ahora), r)
         }
     }
+
+    @Test fun sinAnteriorGuardaLaFalla() =
+        assertEquals(UltimaLectura(null, Falla.SIN_CONEXION, ahora), CombinadorDeLecturas.combinar(null, Uso.NoLeido(Falla.SIN_CONEXION), ahora))
 }
