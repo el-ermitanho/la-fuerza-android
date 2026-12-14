@@ -11,8 +11,8 @@ value class Porcentaje private constructor(val valor: Double) {
     /** Lo que se muestra: hacia abajo, para no anunciar el 100 % antes de tiempo. */
     val entero: Int get() = floor(valor).toInt()
 
-    /** Para dibujar (fracción del arco o de una barra): entre 0 y 1. */
-    val fraccionVisible: Float get() = (valor / CIEN).coerceIn(0.0, 1.0).toFloat()
+    /** Para dibujar (fracción del arco o de una barra): entre 0 y 1 (nunca es negativo). */
+    val fraccionVisible: Float get() = (valor / CIEN).coerceAtMost(1.0).toFloat()
 
     companion object {
         private const val CIEN = 100.0

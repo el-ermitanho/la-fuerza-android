@@ -20,26 +20,35 @@ class ValidadorDeOrigenTest {
         assertEquals(OrigenEscrito.Valido(OrigenDeDatos("a")), validar(dueno = "a"))
         assertEquals(OrigenEscrito.Valido(OrigenDeDatos("A1-b2")), validar(dueno = "A1-b2"))
         assertEquals(OrigenEscrito.Valido(OrigenDeDatos("x".repeat(39))), validar(dueno = "x".repeat(39)))
+        // Las cuentas viejas de GitHub pueden terminar en guion; el PC usa la misma regla.
+        assertEquals(OrigenEscrito.Valido(OrigenDeDatos("yo-")), validar(dueno = "yo-"))
     }
 
     @Test fun `duenio invalido`() {
-        for (d in listOf("", "-yo", "yo-", "y o", "yo/otro", "yo.otro", "yo_otro", "x".repeat(40), "ñandú", "..")) {
+        for (d in listOf("", "-yo", "y o", "yo/otro", "yo.otro", "yo_otro", "x".repeat(40), "ñandú", "..")) {
             malo(CampoDeOrigen.DUENO, validar(dueno = d))
         }
     }
 
     @Test fun `repo valido`() {
-        assertEquals(OrigenEscrito.Valido(OrigenDeDatos("yo", repo = "Datos_v2.priv-1")), validar(dueno = "yo", repo = "Datos_v2.priv-1"))
+        for (r in listOf("Datos_v2.priv-1", "a..b", ".datos", "x".repeat(100), "_", "-")) {
+            assertEquals(OrigenEscrito.Valido(OrigenDeDatos("yo", repo = r)), validar(dueno = "yo", repo = r))
+        }
     }
 
     @Test fun `repo invalido`() {
-        for (r in listOf("", ".", "..", "a..b", "a/b", "a b", "x".repeat(101), "dátos")) {
+        for (r in listOf("", ".", "..", "a/b", "a b", "x".repeat(101), "dátos", "a%2e", "a#b", "a?b")) {
             malo(CampoDeOrigen.REPO, validar(repo = r))
         }
     }
 
     @Test fun `rama con barras valida`() {
         assertEquals("datos/celular", (validar(rama = "datos/celular") as OrigenEscrito.Valido).origen.rama)
+    }
+
+    @Test fun `rama de 255 caracteres pasa y de 256 no`() {
+        assertEquals(255, (validar(rama = "r".repeat(255)) as OrigenEscrito.Valido).origen.rama.length)
+        malo(CampoDeOrigen.RAMA, validar(rama = "r".repeat(256)))
     }
 
     @Test fun `rama invalida`() {
@@ -50,6 +59,11 @@ class ValidadorDeOrigenTest {
 
     @Test fun `ruta con carpetas valida`() {
         assertEquals("datos/uso.json", (validar(ruta = "datos/uso.json") as OrigenEscrito.Valido).origen.ruta)
+    }
+
+    @Test fun `ruta de 255 caracteres pasa y de 256 no`() {
+        assertEquals(255, (validar(ruta = "u".repeat(250) + ".json") as OrigenEscrito.Valido).origen.ruta.length)
+        malo(CampoDeOrigen.RUTA, validar(ruta = "u".repeat(251) + ".json"))
     }
 
     @Test fun `ruta invalida`() {

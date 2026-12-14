@@ -68,15 +68,25 @@ class CombinadorDeLecturasTest {
         assertEquals(UltimaLectura(nuevo, null, ahora), CombinadorDeLecturas.combinar(anterior, Uso.Leido(nuevo), ahora))
     }
 
-    @Test fun cualquierFallaPasajeraConservaElDato() {
-        for (pasajera in listOf(Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR)) {
+    private val queConservan = setOf(
+        Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR,
+        // Un uso.json malo (fecha fuera de rango, versión nueva) no borra el último dato bueno: queda marcado.
+        Falla.RESPUESTA_INVALIDA, Falla.FORMATO_NO_SOPORTADO,
+    )
+
+    @Test fun cualquierFallaPasajeraOUnDatoMaloConservaElDato() {
+        for (pasajera in queConservan) {
             val r = CombinadorDeLecturas.combinar(UltimaLectura(dato, null, ahora), Uso.NoLeido(pasajera), ahora)
             assertEquals(UltimaLectura(dato, pasajera, ahora), r)
         }
     }
 
-    @Test fun ningunaFallaPermanenteConservaElDato() {
-        val permanentes = Falla.values().toSet() - setOf(Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR)
+    @Test fun ningunaFallaDeAccesoConservaElDato() {
+        val permanentes = Falla.values().toSet() - queConservan
+        assertEquals(
+            setOf(Falla.SIN_TOKEN, Falla.SIN_REPOSITORIO, Falla.TOKEN_RECHAZADO, Falla.TOKEN_CLASICO, Falla.SIN_PERMISO, Falla.NO_ENCONTRADO),
+            permanentes,
+        )
         for (permanente in permanentes) {
             val r = CombinadorDeLecturas.combinar(UltimaLectura(dato, null, ahora), Uso.NoLeido(permanente), ahora)
             assertEquals(UltimaLectura(null, permanente, ahora), r)

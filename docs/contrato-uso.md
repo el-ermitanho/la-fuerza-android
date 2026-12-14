@@ -24,13 +24,22 @@ No se usa el token OAuth de Claude Code ni se llama a la API de Anthropic.
 }
 ```
 - `semana` y `sesion` pueden ser `null` (la ventana no vino o ya pasó su reinicio).
-- `porcentaje`: número 0–100 (se acota a ese rango al leer). `reinicia` y `actualizado`: enteros, segundos Unix UTC.
+  Aclaración: si Claude Code deja de mandar `seven_day` (pasa en el reinicio semanal) y el PC conoce la última
+  semana publicada, el PC **vuelve a publicar esa última semana** (mismo `porcentaje` y mismo `reinicia`, ya pasado)
+  en vez de `null`; el celular, al ver `reinicia` en el pasado, la muestra como «reiniciada, 0 %».
+  En la práctica `semana: null` solo aparece si el PC nunca vio una semana.
+- `porcentaje`: número 0–100 (se acota a ese rango al leer). El PC lo **trunca** (no redondea) a 2 decimales
+  (99.999 → 99.99), igual que la app. `reinicia` y `actualizado`: enteros, segundos Unix UTC,
+  entre 0 y 253402300799 (9999-12-31T23:59:59Z) inclusive; el PC trata como ausente una ventana fuera de ese rango.
 - Campos desconocidos se ignoran. `version` distinta de 1 → «formato no soportado».
 - Tamaño máximo aceptado por el celular: 4 KiB.
 
 ## Reglas de publicación (PC)
 - Publica solo si cambió el porcentaje entero de `semana` o de `sesion`, si cambió algún `reinicia`,
-  o si pasaron ≥ 30 min desde la última publicación (latido para que el celular sepa que el dato sigue vivo).
+  o si pasaron ≥ 30 min desde la última publicación (latido para que el celular sepa que el dato sigue vivo;
+  configurable con `latidoMinutos`). Una semana ausente con la última conocida no cuenta como cambio.
+- Antes de publicar (como máximo una vez al día) el PC comprueba que el repo siga **privado** y que el token
+  sea fine-grained y pueda escribir; si no, **no publica** y lo anota en el registro.
 - La publicación va **en segundo plano** y nunca bloquea ni rompe la línea de estado.
   Un candado evita dos publicaciones a la vez. Los errores van a un registro local enmascarado.
 - `PUT /repos/{dueño}/{repo}/contents/{ruta}` con el `sha` actual (si 409/422 por `sha` viejo, se relee una vez).
@@ -38,6 +47,7 @@ No se usa el token OAuth de Claude Code ni se llama a la API de Anthropic.
 ## Credenciales (mínimo privilegio, dos tokens distintos)
 - **PC**: token *fine-grained* con acceso **solo** al repo de datos, permiso *Contents: Read and write*.
   Guardado cifrado con DPAPI del usuario de Windows en `%APPDATA%\LaFuerza\` (nunca en el repo ni en `settings.json`).
+  El instalador rechaza tokens clásicos (`ghp_…` o respuestas con cabecera `X-OAuth-Scopes`) y exige `permissions.push`.
 - **Celular**: token *fine-grained* **solo lectura** (*Contents: Read-only*) del mismo repo,
   guardado en `BovedaKeystore`. La app solo hace GET a `api.github.com` por HTTPS.
 - Ningún token se escribe en registros (se tapan `github_pat_`, `ghp_` y `sk-ant-`).

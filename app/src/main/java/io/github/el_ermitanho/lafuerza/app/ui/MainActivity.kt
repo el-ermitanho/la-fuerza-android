@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,11 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.el_ermitanho.lafuerza.app.R
-import io.github.el_ermitanho.lafuerza.app.widget.TextosDelWidget
+import io.github.el_ermitanho.lafuerza.app.widget.Textos
 import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
@@ -53,6 +55,8 @@ private fun PantallaDeAjustes(vm: AjustesViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+        if (f.avisoRevocar) Alerta(stringResource(R.string.aviso_revocar_clave_vieja))
+        if (f.repoPublico) Alerta(Textos.AVISO_REPO_PUBLICO)
         Ayuda()
         SeccionDeRepositorio(vm)
         SeccionDeToken(vm)
@@ -63,6 +67,12 @@ private fun PantallaDeAjustes(vm: AjustesViewModel) {
         f.resultadoPrueba?.let { Text(it) }
         SeccionDeMedicion(vm)
     }
+}
+
+/** Un aviso que no se puede pasar por alto: grande y en el color de error del tema. */
+@Composable
+private fun Alerta(texto: String) {
+    Text(texto, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -98,16 +108,16 @@ private fun Campo(valor: String, alCambiar: (String) -> Unit, etiqueta: Int, mod
     )
 }
 
+/** Campo seguro (sin copiar ni cortar, siempre oculto): reemplaza al OutlinedTextField con PasswordVisualTransformation. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeccionDeToken(vm: AjustesViewModel) {
     val f = vm.formulario
     Text(stringResource(R.string.seccion_token), style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(
-        value = f.tokenEscrito,
-        onValueChange = vm::escribirToken,
+    OutlinedSecureTextField(
+        state = vm.campoToken,
         label = { Text(stringResource(R.string.campo_token)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        textObfuscationMode = TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
@@ -125,12 +135,12 @@ private fun SeccionDeMedicion(vm: AjustesViewModel) {
     val modelo = vm.modeloDeLaUltima()
     val zona = ZoneId.systemDefault()
     Text(stringResource(R.string.seccion_ultima), style = MaterialTheme.typography.titleMedium)
-    Text(TextosDelWidget.descripcion(modelo))
+    Text(Textos.descripcion(modelo))
     listOfNotNull(
-        TextosDelWidget.estado(modelo),
-        TextosDelWidget.reinicio(modelo, zona),
-        TextosDelWidget.actualizado(modelo),
-        TextosDelWidget.sesion(modelo, zona),
+        Textos.estado(modelo),
+        Textos.reinicio(modelo, zona),
+        Textos.actualizado(modelo),
+        Textos.sesion(modelo, zona),
     ).forEach { Text(it) }
     Button(onClick = vm::actualizarAhora, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.boton_actualizar_ahora))

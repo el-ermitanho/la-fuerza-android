@@ -35,8 +35,8 @@ object VentanaSemanal {
     }
 
     private fun tiempoDesde(inicio: Instant, ahora: Instant): Porcentaje {
+        // Nunca pasa de una semana: [inicio] es siempre el del próximo reinicio, posterior a [ahora].
         val transcurrido = Duration.between(inicio, ahora).toMillis().coerceAtLeast(0)
-        val porcentaje = Porcentaje.de(transcurrido.toDouble(), DURACION.toMillis().toDouble())
-        return Porcentaje.acotado(porcentaje.valor)
+        return Porcentaje.de(transcurrido.toDouble(), DURACION.toMillis().toDouble())
     }
 }

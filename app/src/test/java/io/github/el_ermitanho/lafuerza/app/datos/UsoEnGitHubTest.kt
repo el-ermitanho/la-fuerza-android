@@ -99,7 +99,34 @@ class UsoEnGitHubTest {
     @Test fun `5xx es servidor`() {
         assertEquals(Uso.NoLeido(Falla.SERVIDOR), leer(codigo(500)))
         assertEquals(Uso.NoLeido(Falla.SERVIDOR), leer(codigo(503)))
+        assertEquals(Uso.NoLeido(Falla.SERVIDOR), leer(codigo(599)))
+        assertEquals(Uso.NoLeido(Falla.RESPUESTA_INVALIDA), leer(codigo(600)))
     }
+
+    @Test fun `un token clasico se rechaza aunque la lectura salga bien`() {
+        val clasico = TransporteFalso { Respuesta(200, cuerpo, mapOf("x-oauth-scopes" to "repo")) }
+        assertEquals(Uso.NoLeido(Falla.TOKEN_CLASICO), leer(clasico))
+    }
+
+    @Test fun `un token clasico sin scopes tambien se rechaza`() =
+        assertEquals(Uso.NoLeido(Falla.TOKEN_CLASICO), leer(TransporteFalso { Respuesta(200, cuerpo, mapOf("x-oauth-scopes" to "")) }))
+
+    @Test fun `un token clasico se informa antes que el 404`() =
+        assertEquals(Uso.NoLeido(Falla.TOKEN_CLASICO), leer(codigo(404, mapOf("x-oauth-scopes" to "repo"))))
+
+    @Test fun `el transporte conserva cada cabecera que se mira`() {
+        val miradas = listOf("x-ratelimit-remaining", "retry-after", "x-oauth-scopes")
+        assertEquals(miradas.toSet(), UsoEnGitHub.CABECERAS_DE_INTERES.toSet())
+    }
+
+    @Test fun `duenio en blanco es sin repositorio`() {
+        val t = ok()
+        assertEquals(Uso.NoLeido(Falla.SIN_REPOSITORIO), leer(t, o = origen.copy(dueno = "  ")))
+        assertEquals(0, t.urls.size)
+    }
+
+    @Test fun `codifica cada segmento con porcentajes y el espacio como 20`() =
+        assertEquals("a%20b%2Bc%2Fd%C3%B1", UsoEnGitHub.codificar("a b+c/dñ"))
 
     @Test fun `otros codigos son respuesta invalida`() {
         assertEquals(Uso.NoLeido(Falla.RESPUESTA_INVALIDA), leer(codigo(302)))
@@ -125,5 +152,42 @@ class UsoEnGitHubTest {
         val fuente = UsoEnGitHub({ origen }, { veces++; token }, ok(), "0.2.0")
         fuente.leer(); fuente.leer()
         assertEquals(2, veces)
+    }
+}
+
+class VisibilidadEnGitHubTest {
+    private val origen = OrigenDeDatos(dueno = "el-ermitanho", repo = "la-fuerza-datos")
+
+    private fun consultar(t: Transporte, o: OrigenDeDatos = origen) = VisibilidadEnGitHub(t, "0.2.0").consultar(o)
+
+    @Test fun `si responde 200 sin token el repo es publico`() =
+        assertEquals(Visibilidad.PUBLICO, consultar(TransporteFalso { Respuesta(200, "") }))
+
+    @Test fun `404 sin token es privado o no existe`() =
+        assertEquals(Visibilidad.NO_PUBLICO, consultar(TransporteFalso { Respuesta(404, "") }))
+
+    @Test fun `otra respuesta o sin red no se sabe`() {
+        for (c in listOf(301, 403, 429, 500)) assertEquals(Visibilidad.DESCONOCIDA, consultar(TransporteFalso { Respuesta(c, "") }))
+        assertEquals(Visibilidad.DESCONOCIDA, consultar(TransporteFalso { throw IOException("x") }))
+    }
+
+    @Test fun `pide el repo a api github com sin token`() {
+        val t = TransporteFalso { Respuesta(404, "") }
+        consultar(t)
+        assertEquals("https://api.github.com/repos/el-ermitanho/la-fuerza-datos", t.urls.single())
+        assertEquals(false, t.cabeceras.single().keys.any { it.equals("Authorization", ignoreCase = true) })
+        assertEquals("application/vnd.github+json", t.cabeceras.single()["Accept"])
+    }
+
+    @Test fun `duenio en blanco tampoco llama a la red`() {
+        val t = TransporteFalso { Respuesta(200, "") }
+        assertEquals(Visibilidad.DESCONOCIDA, consultar(t, origen.copy(dueno = "  ")))
+        assertEquals(0, t.urls.size)
+    }
+
+    @Test fun `sin duenio no llama a la red`() {
+        val t = TransporteFalso { Respuesta(200, "") }
+        assertEquals(Visibilidad.DESCONOCIDA, consultar(t, origen.copy(dueno = "")))
+        assertEquals(0, t.urls.size)
     }
 }

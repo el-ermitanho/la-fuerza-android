@@ -19,6 +19,11 @@ class ValidadorDeClaveTest {
     @Test fun losEspaciosNoCuentanParaElLargo() =
         assertEquals(maximo, ValidadorDeClave.limpiar(" " + "x".repeat(maximo) + " ")?.length)
 
+    @Test fun losBordesDelAsciiVisibleSonValidos() {
+        assertEquals("!clave~", ValidadorDeClave.limpiar("!clave~"))
+        assertNull(ValidadorDeClave.limpiar("clave\u007F"))
+    }
+
     @Test fun elLargoMaximoSon512() {
         assertEquals(512, ValidadorDeClave.limpiar("a".repeat(512))?.length)
         assertNull(ValidadorDeClave.limpiar("a".repeat(513)))

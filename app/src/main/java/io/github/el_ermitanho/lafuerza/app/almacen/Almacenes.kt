@@ -11,4 +11,5 @@ class Almacenes(context: Context) {
     val boveda: BovedaDeClave = BovedaKeystore.delToken(context)
     val origen = OrigenEnPreferencias(context)
     val lecturas = LecturaEnPreferencias(context)
+    val avisos = AvisosEnPreferencias(context)
 }

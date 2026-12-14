@@ -1,4 +1,5 @@
-﻿# Instalar.ps1 — asistente de La Fuerza para PC (Windows PowerShell 5.1 o PowerShell 7).
+﻿# Instalar.ps1 — asistente de La Fuerza para PC (Windows PowerShell 5.1; si lo abres con PowerShell 7
+# se relanza solo con powershell.exe 5.1, porque pwsh 7.0–7.4 convierte las fechas ISO de settings.json).
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\pc\Instalar.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\pc\Instalar.ps1 -Desinstalar
@@ -12,6 +13,24 @@ param([switch]$Desinstalar)
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LaFuerza.psm1') -Force
+
+# PowerShell 7 (Core) reescribe settings.json peor (fechas ISO → otro formato). En Windows se relanza con
+# Windows PowerShell 5.1; si no se puede, se avisa (la verificación de ida y vuelta impide escribir si algo cambiaría).
+if ($PSVersionTable.PSEdition -eq 'Core') {
+    $ps51 = Get-RutaWindowsPowerShell
+    $esWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+    if ($esWindows -and (Test-Path -LiteralPath $ps51 -PathType Leaf) -and -not $env:LAFUERZA_SIN_RELANZAR) {
+        Write-Host 'Estás en PowerShell 7; continúo con Windows PowerShell 5.1 (recomendado para editar settings.json).' -ForegroundColor Yellow
+        $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+        if ($Desinstalar) { $argumentos += '-Desinstalar' }
+        $env:LAFUERZA_SIN_RELANZAR = '1'
+        try { & $ps51 @argumentos }
+        finally { Remove-Item -Path Env:LAFUERZA_SIN_RELANZAR -ErrorAction SilentlyContinue }
+        exit $LASTEXITCODE
+    }
+    Write-Warning ('Estás en PowerShell 7. Se recomienda Windows PowerShell 5.1 (powershell.exe): si settings.json tiene ' +
+        'fechas o números enormes, el instalador no lo tocará y tendrás que agregar la statusLine a mano.')
+}
 
 $script:ArchivosPrograma = @('LaFuerza.psm1', 'LineaDeEstado.ps1', 'Publicar.ps1', 'Instalar.ps1')
 
@@ -35,16 +54,29 @@ function Read-SiNo {
     return ($respuesta -eq 's' -or $respuesta -eq 'si' -or $respuesta -eq 'sí')
 }
 
+$script:AyudaNombres = @{
+    Dueno = 'Valor no válido: solo letras, números y guiones (sin guion al principio ni al final), hasta 39.'
+    Repo  = 'Valor no válido: letras, números, punto, guion y guion bajo (no "." ni ".."), hasta 100.'
+    Rama  = 'Valor no válido: letras, números, punto, guion, guion bajo y "/" entre partes (sin "..").'
+    Ruta  = 'Valor no válido: partes separadas por "/", sin "..", "\", "?", "#" ni "%", hasta 255.'
+}
+
 function Read-NombreValidado {
-    param([string]$Pregunta, [string]$PorDefecto, [switch]$PermitirBarra, [switch]$EsRuta)
+    param([string]$Pregunta, [string]$PorDefecto, [ValidateSet('Dueno', 'Repo', 'Rama', 'Ruta')][string]$Tipo)
     while ($true) {
         $valor = Read-Valor $Pregunta $PorDefecto
         $valido = $false
-        if ($EsRuta) { $valido = Test-RutaArchivoRepo $valor }
-        else { $valido = Test-NombreGitHub $valor -PermitirBarra:$PermitirBarra }
+        if ($Tipo -eq 'Ruta') { $valido = Test-RutaArchivoRepo $valor }
+        else { $valido = Test-NombreGitHub $valor -Tipo $Tipo }
         if ($valido) { return $valor }
-        Write-Host '  Valor no válido; usa letras, números, punto, guion y guion bajo.' -ForegroundColor Yellow
+        Write-Host ('  ' + $script:AyudaNombres[$Tipo]) -ForegroundColor Yellow
     }
+}
+
+# Todo lo que se imprime y viene de fuera (settings.json, errores) pasa por aquí: sin controles ni secretos.
+function Format-TextoSeguro {
+    param([AllowNull()][string]$Texto)
+    return (Hide-Secretos (Remove-CaracteresControl $Texto))
 }
 
 function Write-Paso { param([string]$Texto) Write-Host ''; Write-Host "== $Texto" -ForegroundColor Cyan }
@@ -59,47 +91,58 @@ function Get-RutaConfiguracionClaude {
     return (Join-Path $carpeta 'settings.json')
 }
 
-function Read-ConfiguracionClaude {
+function Read-TextoConfiguracion {
     param([string]$Ruta)
-    if (-not (Test-Path -LiteralPath $Ruta)) { return (New-Object PSObject) }
-    $texto = [IO.File]::ReadAllText($Ruta, [Text.Encoding]::UTF8)
-    if ([string]::IsNullOrWhiteSpace($texto)) { return (New-Object PSObject) }
-    $objeto = ConvertFrom-JsonSeguro $texto
-    if (-not ($objeto -is [System.Management.Automation.PSCustomObject])) {
-        throw "No pude leer $Ruta como JSON. No lo toco: corrígelo a mano y vuelve a ejecutar."
-    }
-    return $objeto
+    if (-not (Test-Path -LiteralPath $Ruta)) { return '' }
+    return [IO.File]::ReadAllText($Ruta, [Text.Encoding]::UTF8)
 }
 
+function Get-RespaldosConfiguracion {
+    param([string]$Ruta)
+    $carpeta = Split-Path -Parent $Ruta
+    $patron = (Split-Path -Leaf $Ruta) + '.respaldo-lafuerza-*'
+    return @(Get-ChildItem -LiteralPath $carpeta -Filter $patron -File -ErrorAction SilentlyContinue)
+}
+
+# Copia de seguridad antes de escribir. Solo se guardan las 5 más recientes (pueden contener claves de "env").
 function Backup-ConfiguracionClaude {
     param([string]$Ruta)
     if (-not (Test-Path -LiteralPath $Ruta)) { return $null }
     $copia = '{0}.respaldo-lafuerza-{1}' -f $Ruta, (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
     Copy-Item -LiteralPath $Ruta -Destination $copia
     Write-Host "  Copia de seguridad: $copia"
+    $respaldos = Get-RespaldosConfiguracion $Ruta
+    foreach ($nombre in (Select-RespaldosSobrantes -Nombres @($respaldos | ForEach-Object { $_.Name }) -Conservar 5)) {
+        Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $Ruta) $nombre) -Force -ErrorAction SilentlyContinue
+    }
     return $copia
 }
 
-# Guarda y relee para comprobar que el comando quedó idéntico (escapes de '\' incluidos).
+# Escribe el texto ya verificado (New-TextoConfiguracion) y lo relee del disco: si lo leído no es el
+# original con solo la statusLine cambiada, restaura la copia de seguridad (o borra el archivo nuevo).
 function Save-ConfiguracionClaude {
-    param([string]$Ruta, $Configuracion, [string]$ComandoEsperado, [string]$Copia)
-    Write-ArchivoTextoAtomico $Ruta (ConvertTo-JsonConfiguracion -Configuracion $Configuracion)
-    $releida = Read-ConfiguracionClaude $Ruta
-    $comando = Get-Propiedad $releida @('statusLine', 'command')
-    if ($comando -ne $ComandoEsperado) {
+    param([string]$Ruta, [string]$TextoOriginal, [string]$TextoNuevo, $Comando, [string]$Copia)
+    Write-ArchivoTextoAtomico $Ruta $TextoNuevo
+    $original = '{}'
+    if (-not [string]::IsNullOrWhiteSpace($TextoOriginal)) { $original = $TextoOriginal }
+    $releida = ConvertFrom-JsonSeguro (Read-TextoConfiguracion $Ruta)
+    if (-not (Test-CambioSoloLineaEstado -Antes (ConvertFrom-JsonSeguro $original) -Despues $releida -Comando $Comando)) {
         if ($Copia) { Copy-Item -LiteralPath $Copia -Destination $Ruta -Force }
-        throw 'settings.json no quedó como esperaba; restauré la copia de seguridad.'
+        elseif ([string]::IsNullOrEmpty($TextoOriginal)) { Remove-Item -LiteralPath $Ruta -Force -ErrorAction SilentlyContinue }
+        throw 'settings.json no quedó como esperaba; lo dejé como estaba.'
     }
 }
 
 function Install-LineaEstado {
     param([string]$Comando)
     $ruta = Get-RutaConfiguracionClaude
-    $configuracion = Read-ConfiguracionClaude $ruta
-    $estado = Get-EstadoLineaEstado $configuracion
+    $original = Read-TextoConfiguracion $ruta
+    # Verifica la ida y vuelta ANTES de tocar nada (lanza si settings.json no es JSON o si cambiaría otra cosa).
+    $nuevo = New-TextoConfiguracion -TextoOriginal $original -Comando $Comando
+    $estado = Get-EstadoLineaEstado (ConvertFrom-JsonSeguro $original)
     if ($estado -eq 'ajena') {
         Write-Host '  Ya tienes otra statusLine:' -ForegroundColor Yellow
-        Write-Host ('    ' + (Get-Propiedad $configuracion @('statusLine', 'command')))
+        Write-Host ('    ' + (Format-TextoSeguro ([string](Get-Propiedad (ConvertFrom-JsonSeguro $original) @('statusLine', 'command')))))
         if (-not (Read-SiNo '  ¿Reemplazarla por la de La Fuerza?' $false)) {
             Write-Host '  No toqué settings.json. Puedes agregarla a mano:'
             Write-Host "    `"statusLine`": { `"type`": `"command`", `"command`": $(ConvertTo-Json $Comando) }"
@@ -108,20 +151,19 @@ function Install-LineaEstado {
     }
     $null = New-Item -ItemType Directory -Path (Split-Path -Parent $ruta) -Force
     $copia = Backup-ConfiguracionClaude $ruta
-    $configuracion = Set-LineaEstadoEnConfiguracion -Configuracion $configuracion -Comando $Comando
-    Save-ConfiguracionClaude -Ruta $ruta -Configuracion $configuracion -ComandoEsperado $Comando -Copia $copia
+    Save-ConfiguracionClaude -Ruta $ruta -TextoOriginal $original -TextoNuevo $nuevo -Comando $Comando -Copia $copia
     Write-Host "  statusLine configurada en $ruta" -ForegroundColor Green
 }
 
 function Uninstall-LineaEstado {
     $ruta = Get-RutaConfiguracionClaude
     if (-not (Test-Path -LiteralPath $ruta)) { Write-Host '  No hay settings.json.'; return }
-    $configuracion = Read-ConfiguracionClaude $ruta
-    $estado = Get-EstadoLineaEstado $configuracion
+    $original = Read-TextoConfiguracion $ruta
+    $estado = Get-EstadoLineaEstado (ConvertFrom-JsonSeguro $original)
     if ($estado -ne 'propia') { Write-Host "  La statusLine no es de La Fuerza ($estado); no la toco."; return }
-    $null = Backup-ConfiguracionClaude $ruta
-    $configuracion = Remove-LineaEstadoDeConfiguracion -Configuracion $configuracion
-    Write-ArchivoTextoAtomico $ruta (ConvertTo-JsonConfiguracion -Configuracion $configuracion)
+    $nuevo = New-TextoConfiguracion -TextoOriginal $original -Comando $null
+    $copia = Backup-ConfiguracionClaude $ruta
+    Save-ConfiguracionClaude -Ruta $ruta -TextoOriginal $original -TextoNuevo $nuevo -Comando $null -Copia $copia
     Write-Host '  statusLine de La Fuerza quitada.' -ForegroundColor Green
 }
 
@@ -129,24 +171,20 @@ function Uninstall-LineaEstado {
 
 #region Token, ajustes y archivos
 
+# Solo tokens fine-grained (github_pat_…): un clásico (ghp_…) da acceso a todos tus repos.
 function Save-TokenCifrado {
     param([string]$Ruta)
     while ($true) {
         $seguro = Read-Host 'Token fine-grained de GitHub (no se muestra)' -AsSecureString
-        if ($seguro.Length -ge 20) { break }
-        Write-Host '  Ese token parece demasiado corto.' -ForegroundColor Yellow
+        $plano = ConvertFrom-SecureStringPlano $seguro
+        $problema = Test-FormatoTokenPc -Token $plano.Trim()
+        $plano = $null
+        if ($null -eq $problema) { break }
+        Write-Host ('  ' + $problema) -ForegroundColor Yellow
     }
     # DPAPI, alcance usuario actual: solo este usuario en este PC puede descifrarlo.
     $cifrado = ConvertFrom-SecureString -SecureString $seguro
     Write-ArchivoTextoAtomico $Ruta $cifrado
-}
-
-function Read-TokenPlano {
-    param([string]$Ruta)
-    $seguro = ConvertTo-SecureString -String ([IO.File]::ReadAllText($Ruta)).Trim()
-    $puntero = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
-    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($puntero) }
-    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($puntero) }
 }
 
 function Save-Ajustes {
@@ -179,26 +217,24 @@ function Copy-Programa {
 
 #region Prueba de conexión
 
+# M-1 y B-3: el repo debe ser privado, el token fine-grained (sin X-OAuth-Scopes) y con permiso de escritura.
 function Test-ConexionRepo {
     param([string]$Dueno, [string]$Repo, [string]$Token)
-    if ($PSVersionTable.PSVersion.Major -le 5) {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    }
     try {
-        $repo = Invoke-RestMethod -Method Get -Uri (New-UrlRepo -Dueno $Dueno -Repo $Repo) -TimeoutSec 10 -UseBasicParsing `
-            -UserAgent 'LaFuerza-PC/0.2 (+instalador)' -MaximumRedirection 0 `
-            -Headers @{ Authorization = 'Bearer ' + $Token; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+        $consulta = Invoke-ConsultaRepo -Dueno $Dueno -Repo $Repo -Token $Token -AgenteUsuario 'LaFuerza-PC/0.2 (+instalador)'
     }
     catch {
-        Write-Host ('  No pude leer el repo: ' + (Hide-Secretos $_.Exception.Message)) -ForegroundColor Red
+        Write-Host ('  No pude leer el repo: ' + (Format-TextoSeguro $_.Exception.Message)) -ForegroundColor Red
         Write-Host '  Revisa dueño/repo y que el token tenga acceso a ese repo (Contents: Read and write).'
         return $false
     }
-    if (-not $repo.private) {
-        Write-Host '  ¡ATENCIÓN! El repo es PÚBLICO. Debe ser PRIVADO: cualquiera vería tu uso.' -ForegroundColor Red
-        return (Read-SiNo '  ¿Continuar igualmente?' $false)
+    $veredicto = Test-PermisosRepo -Repo $consulta.Repo -Cabeceras $consulta.Cabeceras
+    foreach ($aviso in @($veredicto.Avisos)) { Write-Host ('  Aviso: ' + $aviso) -ForegroundColor Yellow }
+    if (@($veredicto.Errores).Count -gt 0) {
+        foreach ($error1 in @($veredicto.Errores)) { Write-Host ('  ' + $error1) -ForegroundColor Red }
+        return $false
     }
-    Write-Host '  Conexión correcta; el repo es privado.' -ForegroundColor Green
+    Write-Host '  Conexión correcta: repo privado, token fine-grained con permiso de escritura.' -ForegroundColor Green
     return $true
 }
 
@@ -211,10 +247,10 @@ function Install-LaFuerza {
     Write-Host 'La Fuerza para PC: publica tu % semanal de Claude (desde la línea de estado de Claude Code).'
 
     Write-Paso 'Repositorio PRIVADO de datos'
-    $dueno = Read-NombreValidado 'Dueño (usuario u organización de GitHub)' ''
-    $repo = Read-NombreValidado 'Repo' 'la-fuerza-datos'
-    $rama = Read-NombreValidado 'Rama' 'main' -PermitirBarra
-    $ruta = Read-NombreValidado 'Ruta del archivo' 'uso.json' -EsRuta
+    $dueno = Read-NombreValidado 'Dueño (usuario u organización de GitHub)' '' -Tipo Dueno
+    $repo = Read-NombreValidado 'Repo' 'la-fuerza-datos' -Tipo Repo
+    $rama = Read-NombreValidado 'Rama' 'main' -Tipo Rama
+    $ruta = Read-NombreValidado 'Ruta del archivo' 'uso.json' -Tipo Ruta
 
     Write-Paso 'Token (fine-grained, solo ese repo, Contents: Read and write)'
     $null = New-Item -ItemType Directory -Path $rutas.Datos -Force
@@ -225,14 +261,16 @@ function Install-LaFuerza {
     Save-Ajustes -Rutas $rutas -Dueno $dueno -Repo $repo -Rama $rama -Ruta $ruta
 
     Write-Paso 'Prueba de conexión'
-    $token = Read-TokenPlano $rutas.Token
+    $token = Read-TokenCifrado $rutas.Token
     $seguir = Test-ConexionRepo -Dueno $dueno -Repo $repo -Token $token
     $token = $null
     if (-not $seguir) { Write-Host 'Instalación detenida. Corrige y vuelve a ejecutar.'; return }
 
     Write-Paso 'Archivos y Claude Code'
     Copy-Programa $rutas
-    Install-LineaEstado -Comando (New-ComandoLineaEstado -RutaScript (Join-Path $rutas.Programa 'LineaDeEstado.ps1'))
+    try { $comando = New-ComandoLineaEstado -RutaScript (Join-Path $rutas.Programa 'LineaDeEstado.ps1') }
+    catch { Write-Host ('  ' + (Format-TextoSeguro $_.Exception.Message)) -ForegroundColor Red; return }
+    Install-LineaEstado -Comando $comando
 
     Write-Paso 'Listo'
     Write-Host 'Abre Claude Code y envía un mensaje: la ventana semanal aparece tras la primera respuesta.'
@@ -243,6 +281,12 @@ function Uninstall-LaFuerza {
     $rutas = Get-RutasLaFuerza
     Write-Paso 'Claude Code'
     Uninstall-LineaEstado
+    $respaldos = Get-RespaldosConfiguracion (Get-RutaConfiguracionClaude)
+    if ($respaldos.Count -gt 0 -and
+        (Read-SiNo "¿Borrar las $($respaldos.Count) copias de seguridad de settings.json (pueden contener claves de `"env`")?" $false)) {
+        $respaldos | Remove-Item -Force
+        Write-Host '  Copias borradas.' -ForegroundColor Green
+    }
     Write-Paso 'Archivos'
     if (Read-SiNo "¿Borrar $($rutas.Datos) (token cifrado, ajustes, registro) y $($rutas.Programa)?" $false) {
         foreach ($carpeta in @($rutas.Datos, $rutas.Programa)) {
@@ -255,4 +299,10 @@ function Uninstall-LaFuerza {
 
 #endregion
 
-if ($Desinstalar) { Uninstall-LaFuerza } else { Install-LaFuerza }
+try {
+    if ($Desinstalar) { Uninstall-LaFuerza } else { Install-LaFuerza }
+}
+catch {
+    Write-Host ('ERROR: ' + (Format-TextoSeguro $_.Exception.Message)) -ForegroundColor Red
+    exit 1
+}

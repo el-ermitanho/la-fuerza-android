@@ -7,7 +7,7 @@
 
     <!-- Pantalla de ajustes -->
     <string name="ayuda_titulo">Cómo conectarla</string>
-    <string name="ayuda_texto">El script de la línea de estado de Claude Code en tu PC publica uso.json en un repositorio PRIVADO de GitHub (por defecto la-fuerza-datos). Aquí va un token distinto al del PC, solo de lectura: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token; en «Repository access» elige «Only select repositories» y solo ese repositorio; en «Permissions» → «Contents»: «Read-only». Nada más.</string>
+    <string name="ayuda_texto">El script de la línea de estado de Claude Code en tu PC publica uso.json en un repositorio PRIVADO de GitHub (por defecto la-fuerza-datos). Aquí va un token distinto al del PC, solo de lectura: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token; en «Repository access» elige «Only select repositories» y solo ese repositorio; en «Permissions» → «Contents»: «Read-only». Nada más. Los tokens clásicos (ghp_…) no se aceptan: alcanzan a todos tus repositorios. «Probar» también comprueba que el repositorio no sea público.</string>
     <string name="seccion_repositorio">Repositorio de datos</string>
     <string name="campo_dueno">Dueño (usuario u organización de GitHub)</string>
     <string name="campo_repo">Repositorio</string>
@@ -29,14 +29,16 @@
     <string name="mensaje_token_guardado">Token guardado.</string>
     <string name="mensaje_token_borrado">Token borrado.</string>
     <string name="mensaje_token_vacio">Escribe el token.</string>
-    <string name="mensaje_token_prefijo">El token debe empezar por github_pat_ (o ghp_).</string>
+    <string name="mensaje_token_prefijo">El token debe empezar por github_pat_ (fine-grained).</string>
+    <string name="mensaje_token_clasico">Ese es un token clásico (ghp_…): alcanza a todos tus repositorios. Crea uno fine-grained (github_pat_…) de solo lectura y solo para el repositorio de datos.</string>
     <string name="mensaje_token_caracteres">El token solo lleva letras, números y «_», sin espacios.</string>
     <string name="mensaje_token_largo">El largo del token no es el de un token de GitHub.</string>
     <string name="mensaje_token_no_guardado">No se pudo guardar el token en este teléfono.</string>
     <string name="mensaje_repositorio_guardado">Repositorio guardado.</string>
-    <string name="mensaje_dueno_invalido">Dueño no válido: letras, números y guiones (sin guion al inicio ni al final).</string>
-    <string name="mensaje_repo_invalido">Repositorio no válido: letras, números, «.», «_» y «-», sin «..».</string>
+    <string name="mensaje_dueno_invalido">Dueño no válido: letras, números y guiones (sin guion al inicio, hasta 39).</string>
+    <string name="mensaje_repo_invalido">Repositorio no válido: letras, números, «.», «_» y «-» (no puede ser «.» ni «..»).</string>
     <string name="mensaje_rama_invalida">Rama no válida: sin espacios, sin «..» y sin «/» al inicio o al final.</string>
     <string name="mensaje_ruta_invalida">Ruta no válida: sin «/» al inicio, sin «..» y sin espacios.</string>
+    <string name="aviso_revocar_clave_vieja">Revoca la clave de administrador que usaba la versión anterior: Console → Settings → Admin keys. Esta versión ya la borró del teléfono, pero sigue valiendo en Anthropic.</string>
     <string name="mensaje_prueba_sin_token">Guarda o escribe un token para probar.</string>
 </resources>

@@ -123,6 +123,21 @@ class LectorDeUsoTest {
         assertEquals(Instant.ofEpochSecond(1), LectorDeUso.leer(texto).actualizado)
     }
 
+    @Test fun `el tope son 4096 bytes y 4097 no`() {
+        val base = """{"version":1,"actualizado":1}"""
+        val justo = base + " ".repeat(4096 - base.length)
+        assertEquals(Instant.ofEpochSecond(1), LectorDeUso.leer(justo).actualizado)
+        invalido("$justo ")
+    }
+
+    @Test fun `la fecha maxima es 253402300799 y un segundo mas no`() {
+        assertEquals(Instant.parse("9999-12-31T23:59:59Z"), LectorDeUso.leer("""{"version":1,"actualizado":253402300799}""").actualizado)
+        invalido("""{"version":1,"actualizado":253402300800}""")
+    }
+
+    @Test fun `el cero de unix es una fecha valida`() =
+        assertEquals(Instant.EPOCH, LectorDeUso.leer("""{"version":1,"actualizado":0}""").actualizado)
+
     @Test fun `el tope cuenta bytes utf8 y no caracteres`() {
         val base = """{"version":1,"actualizado":1,"nota":""}"""
         val texto = base.replace("\"\"", "\"" + "ñ".repeat(LectorDeUso.MAX_BYTES / 2) + "\"")

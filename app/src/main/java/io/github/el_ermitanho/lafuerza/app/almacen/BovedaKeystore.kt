@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.AEADBadTagException
@@ -79,6 +80,20 @@ class BovedaKeystore private constructor(
     override fun hayClave(): Boolean =
         preferencias.contains(CAMPO_IV) && preferencias.contains(CAMPO_CIFRADO)
 
+    /** Si la llave sigue en el Keystore; null si el Keystore no respondió (no se sabe). */
+    internal fun tieneLlave(): Boolean? =
+        try {
+            almacenDeLlaves().containsAlias(alias)
+        } catch (e: GeneralSecurityException) {
+            null
+        } catch (e: IOException) {
+            null
+        }
+
+    /** Comprobado: no queda nada cifrado y la llave ya no está en el Keystore. */
+    internal fun quedoBorrada(): Boolean =
+        !preferencias.contains(CAMPO_IV) && !preferencias.contains(CAMPO_CIFRADO) && tieneLlave() == false
+
     /** Si la llave se perdió, se crea una nueva y se prueba una vez más. Sin datos de la clave en el error. */
     private fun cifrarConReintento(datos: ByteArray): Pair<ByteArray, ByteArray> =
         try {
@@ -132,12 +147,15 @@ class BovedaKeystore private constructor(
         try {
             almacenDeLlaves().deleteEntry(alias)
         } catch (e: GeneralSecurityException) {
-            // Sin llave que borrar: no hay nada más que hacer.
+            // Sin llave que borrar, o Keystore ocupado: quien necesite saberlo lo comprueba con tieneLlave().
+        } catch (e: IOException) {
+            // KeyStore.load puede fallar al leer: igual.
         }
     }
 
+    /** commit(): lo borrado tiene que estar fuera del disco antes de seguir (la migración lo comprueba). */
     private fun borrarTodo(): String? {
-        preferencias.edit().remove(CAMPO_IV).remove(CAMPO_CIFRADO).apply()
+        preferencias.edit().remove(CAMPO_IV).remove(CAMPO_CIFRADO).commit()
         olvidarLlave()
         return null
     }
@@ -159,7 +177,7 @@ class BovedaKeystore private constructor(
             BovedaKeystore(context, "boveda_github", "lafuerza.token_github.v1")
 
         /** La clave de administrador de Anthropic de la 0.1: solo para borrarla al migrar. */
-        internal fun deLaClaveVieja(context: Context): BovedaDeClave =
+        internal fun deLaClaveVieja(context: Context): BovedaKeystore =
             BovedaKeystore(context, "boveda", "lafuerza.clave_api.v1")
     }
 }

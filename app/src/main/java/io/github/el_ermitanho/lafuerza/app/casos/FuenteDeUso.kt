@@ -13,6 +13,12 @@ enum class Falla {
     /** 401: el token no existe, venció o fue revocado. */
     TOKEN_RECHAZADO,
 
+    /**
+     * GitHub mandó `x-oauth-scopes`: es un token clásico (o de OAuth), que alcanza a todos los repos del usuario.
+     * No se usa: solo se aceptan tokens fine-grained de solo lectura.
+     */
+    TOKEN_CLASICO,
+
     /** 403: el token no tiene permiso de lectura sobre ese repositorio. */
     SIN_PERMISO,
 

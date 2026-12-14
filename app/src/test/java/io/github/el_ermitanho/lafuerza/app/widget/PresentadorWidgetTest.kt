@@ -23,14 +23,25 @@ class PresentadorWidgetTest {
 
     private fun lectura(d: DatoDeUso?, falla: Falla? = null) = UltimaLectura(d, falla, mitad)
 
-    private fun presentar(l: UltimaLectura?, ahora: Instant = mitad) = PresentadorWidget.presentar(l, ahora)
+    private fun presentar(l: UltimaLectura?, ahora: Instant = mitad, repoPublico: Boolean = false) =
+        PresentadorWidget.presentar(l, ahora, repoPublico)
 
     @Test fun `sin lectura no hay valores y el motivo es sin datos`() {
         val m = presentar(null)
         assertNull(m.usado)
         assertNull(m.tiempo)
-        assertEquals(Motivo.SIN_DATOS, m.motivo)
+        assertEquals(Motivo.SinDatos, m.motivo)
         assertEquals(Tono.ATENUADO, m.tono)
+        assertFalse(m.viejo)
+        assertFalse(m.reiniciada)
+        assertFalse(m.fechaFutura)
+        assertNull(m.actualizadoHace)
+    }
+
+    @Test fun `falla sin dato no es dato viejo ni reiniciada`() {
+        val m = presentar(lectura(null, Falla.SIN_TOKEN))
+        assertFalse(m.viejo)
+        assertFalse(m.reiniciada)
     }
 
     @Test fun `lectura buena da uso, tiempo, ritmo y tono`() {
@@ -61,7 +72,7 @@ class PresentadorWidgetTest {
     @Test fun `falla sin dato atenua y da su motivo`() {
         for (falla in Falla.values()) {
             val m = presentar(lectura(null, falla))
-            assertEquals(Motivo.valueOf(falla.name), m.motivo)
+            assertEquals(Motivo.PorFalla(falla), m.motivo)
             assertNull(m.usado)
             assertEquals(Tono.ATENUADO, m.tono)
         }
@@ -70,15 +81,38 @@ class PresentadorWidgetTest {
     @Test fun `falla pasajera con dato conserva el numero y avisa`() {
         val m = presentar(lectura(dato(30.0), Falla.SIN_CONEXION))
         assertEquals(30, m.usado!!.entero)
-        assertEquals(Motivo.SIN_CONEXION, m.motivo)
+        assertEquals(Motivo.PorFalla(Falla.SIN_CONEXION), m.motivo)
         assertEquals(Tono.HOLGADO, m.tono)
     }
 
     @Test fun `dato sin ventana semanal tiene su motivo`() {
         val m = presentar(lectura(dato(usado = null)))
         assertNull(m.usado)
-        assertEquals(Motivo.SIN_SEMANA, m.motivo)
+        assertEquals(Motivo.SinSemana, m.motivo)
         assertEquals(Tono.ATENUADO, m.tono)
+        assertFalse(m.reiniciada)
+    }
+
+    @Test fun `fecha de actualizacion en el futuro es dudosa, atenuada y sin hace`() {
+        val m = presentar(lectura(dato(80.0, actualizado = mitad.plus(Duration.ofHours(3)))))
+        assertTrue(m.viejo)
+        assertTrue(m.fechaFutura)
+        assertNull(m.actualizadoHace)
+        assertEquals(Tono.ATENUADO, m.tono)
+    }
+
+    @Test fun `el repo publico manda sobre cualquier otro motivo y conserva el numero`() {
+        val m = presentar(lectura(dato(30.0), Falla.SIN_CONEXION), repoPublico = true)
+        assertEquals(Motivo.RepoPublico, m.motivo)
+        assertEquals(30, m.usado!!.entero)
+        assertEquals(Motivo.RepoPublico, presentar(null, repoPublico = true).motivo)
+    }
+
+    @Test fun `el tono de cada ritmo`() {
+        assertEquals(Tono.HOLGADO, PresentadorWidget.tonoDe(Ritmo.HOLGADO))
+        assertEquals(Tono.PAREJO, PresentadorWidget.tonoDe(Ritmo.PAREJO))
+        assertEquals(Tono.ADELANTADO, PresentadorWidget.tonoDe(Ritmo.ADELANTADO))
+        assertEquals(Tono.AGOTADO, PresentadorWidget.tonoDe(Ritmo.AGOTADO))
     }
 
     @Test fun `ventana ya reiniciada marca cero y reiniciada`() {

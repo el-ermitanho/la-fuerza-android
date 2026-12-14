@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Velocímetro: 2×2 por defecto, redimensionable; en el tamaño mínimo queda solo el medidor con el número. -->
+<!-- Velocímetro: 2×2 por defecto, redimensionable; en el tamaño mínimo (70 dp) queda solo el medidor con el número.
+     Por debajo de 70 dp el número y su segunda línea tapaban la aguja (revisión de la 0.2). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_descripcion"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="110dp"
     android:minHeight="110dp"
-    android:minResizeWidth="50dp"
-    android:minResizeHeight="50dp"
+    android:minResizeWidth="70dp"
+    android:minResizeHeight="70dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"

@@ -40,6 +40,7 @@ import io.github.el_ermitanho.lafuerza.app.ui.Crema
 import io.github.el_ermitanho.lafuerza.app.ui.Durazno
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import java.time.Instant
 import java.time.ZoneId
 
@@ -59,78 +60,77 @@ class FuerzaWidget : GlanceAppWidget() {
 
     /** Se calcula con la hora de este momento: el tiempo avanza aunque no haya lectura nueva. */
     private fun modeloActual(almacenes: Almacenes): ModeloWidget =
-        PresentadorWidget.presentar(almacenes.lecturas.leer(), Instant.now())
+        PresentadorWidget.presentar(almacenes.lecturas.leer(), Instant.now(), almacenes.avisos.repoPublico())
 
-    /** Se repinta cuando el trabajo guarda una lectura (cada 15 min o al tocar). */
+    /** Se repinta cuando el trabajo guarda una lectura (cada 15 min o al tocar) o cuando «Probar» guarda un aviso. */
     private fun modelosCambiantes(almacenes: Almacenes): Flow<ModeloWidget> =
-        almacenes.lecturas.cambios().map { modeloActual(almacenes) }
+        merge(almacenes.lecturas.cambios(), almacenes.avisos.cambios()).map { modeloActual(almacenes) }
 
     private companion object {
         val TEXTO = ColorProvider(day = AzulNoche, night = Durazno)
         val FONDO = ColorProvider(day = Crema, night = AzulNoche)
-        const val ANCHO_TEXTOS_AL_LADO = 0.5f
     }
 
     @Composable
     private fun Contenido(modelo: ModeloWidget) {
         val context = LocalContext.current
-        val tamano = LocalSize.current
-        val disposicion = Disposicion.de(tamano.width.value, tamano.height.value)
-        val diametro = disposicion.diametroDp(tamano.width.value, tamano.height.value)
-        val zona = ZoneId.systemDefault()
+        val ancho = LocalSize.current.width.value
+        val alto = LocalSize.current.height.value
+        val disposicion = Disposicion.de(ancho, alto)
+        val diametro = disposicion.diametroDp(ancho, alto)
+        val lineas = Textos.lineas(modelo, ZoneId.systemDefault()).take(disposicion.lineasQueCaben(alto))
         val raiz = GlanceModifier.fillMaxSize().background(FONDO).cornerRadius(16.dp)
             .padding(Disposicion.RELLENO_DP.dp).clickable(actionRunCallback<ActualizarAhora>())
         when (disposicion) {
             Disposicion.SOLO_MEDIDOR -> Box(modifier = raiz, contentAlignment = Alignment.Center) {
-                Medidor(context, modelo, diametro)
+                Medidor(context, modelo, diametro, disposicion)
             }
             Disposicion.TEXTOS_DEBAJO -> Column(
                 modifier = raiz,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Medidor(context, modelo, diametro)
-                Lineas(modelo, zona, TextAlign.Center)
+                Medidor(context, modelo, diametro, disposicion)
+                Lineas(lineas, TextAlign.Center)
             }
             Disposicion.TEXTOS_AL_LADO -> Row(modifier = raiz, verticalAlignment = Alignment.CenterVertically) {
-                Medidor(context, modelo, diametro)
-                Column(modifier = GlanceModifier.width((tamano.width.value * ANCHO_TEXTOS_AL_LADO).dp).padding(start = 8.dp)) {
-                    Lineas(modelo, zona, TextAlign.Start)
+                Medidor(context, modelo, diametro, disposicion)
+                val columna = GlanceModifier.width((ancho * (1 - Disposicion.PARTE_DEL_MEDIDOR_AL_LADO)).dp)
+                    .padding(start = Disposicion.MARGEN_TEXTOS_AL_LADO_DP.dp)
+                Column(modifier = columna) { Lineas(lineas, TextAlign.Start) }
+            }
+        }
+    }
+
+    @Composable
+    private fun Medidor(context: Context, modelo: ModeloWidget, diametroDp: Float, disposicion: Disposicion) {
+        val densidad = context.resources.displayMetrics.density
+        val nocturno = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val lado = Velocimetro.ladoEnPixeles(diametroDp, densidad)
+        val fondo = if (nocturno) Fondo.OSCURO else Fondo.CLARO
+        val bitmap = DibujoDelVelocimetro.dibujar(modelo, lado, Velocimetro.escala(diametroDp), fondo)
+        val centro = Velocimetro.centro(diametroDp)
+        // El número va debajo del eje, en la abertura inferior del arco; la segunda línea solo si cabe.
+        Box(modifier = GlanceModifier.size(diametroDp.dp), contentAlignment = Alignment.BottomCenter) {
+            Image(
+                provider = ImageProvider(bitmap),
+                contentDescription = Textos.descripcion(modelo),
+                modifier = GlanceModifier.size(diametroDp.dp),
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(Textos.centro(modelo), style = estilo(centro.numeroSp, FontWeight.Bold), maxLines = 1)
+                centro.segundaLineaSp?.let {
+                    Text(Textos.debajoDelNumero(modelo, disposicion), style = estilo(it), maxLines = 1)
                 }
             }
         }
     }
 
+    /** Líneas cortas, ya recortadas a las que caben (lo que dice si el dato está vivo va primero). */
     @Composable
-    private fun Medidor(context: Context, modelo: ModeloWidget, diametroDp: Float) {
-        val densidad = context.resources.displayMetrics.density
-        val oscuro = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val lado = Velocimetro.ladoEnPixeles(diametroDp, densidad)
-        val bitmap = DibujoDelVelocimetro.dibujar(modelo, lado, Velocimetro.esPequeno(diametroDp), oscuro)
-        val numero = Velocimetro.tamanoNumeroSp(diametroDp)
-        // El número va debajo del eje, en la abertura inferior del arco.
-        Box(modifier = GlanceModifier.size(diametroDp.dp), contentAlignment = Alignment.BottomCenter) {
-            Image(
-                provider = ImageProvider(bitmap),
-                contentDescription = TextosDelWidget.descripcion(modelo),
-                modifier = GlanceModifier.size(diametroDp.dp),
-            )
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(TextosDelWidget.centro(modelo), style = estilo(numero, FontWeight.Bold), maxLines = 1)
-                Text(TextosDelWidget.debajoDelNumero(modelo), style = estilo(maxOf(numero * 0.5f, 9f)), maxLines = 1)
-            }
-        }
-    }
-
-    @Composable
-    private fun Lineas(modelo: ModeloWidget, zona: ZoneId, alinear: TextAlign) {
-        val lineas = listOfNotNull(
-            TextosDelWidget.aviso(modelo),
-            TextosDelWidget.reinicioYHace(modelo, zona),
-            TextosDelWidget.sesion(modelo, zona),
-        )
-        lineas.forEach { Text(it, style = estilo(11f).copy(textAlign = alinear), maxLines = 1) }
+    private fun Lineas(lineas: List<String>, alinear: TextAlign) {
+        lineas.forEach { Text(it, style = estilo(Disposicion.TEXTO_SP).copy(textAlign = alinear), maxLines = 1) }
     }
 
     private fun estilo(tamanoSp: Float, peso: FontWeight = FontWeight.Normal) =

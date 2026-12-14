@@ -29,20 +29,30 @@ data class Medicion(
     val sesion: VentanaDeUso?,
     /** Cuándo publicó el PC el dato. */
     val actualizado: Instant,
-    /** true si el dato tiene más de [MedirUso.VIEJO_DESPUES_DE]. */
+    /** true si el dato tiene más de [MedirUso.VIEJO_DESPUES_DE] o si es [futuro]. */
     val viejo: Boolean,
+    /** true si [actualizado] está más de [MedirUso.TOLERANCIA_FUTURO] por delante de ahora (reloj mal o dato alterado). */
+    val futuro: Boolean,
 )
 
 /** Caso de uso: convierte el último `uso.json` en lo que se ve en [ahora]. Puro. */
 object MedirUso {
     val VIEJO_DESPUES_DE: Duration = Duration.ofHours(6)
 
-    fun medir(dato: DatoDeUso, ahora: Instant): Medicion = Medicion(
-        semana = dato.semana?.let { semana(it, ahora) },
-        sesion = dato.sesion?.takeIf { ahora.isBefore(it.reinicia) },
-        actualizado = dato.actualizado,
-        viejo = Duration.between(dato.actualizado, ahora) > VIEJO_DESPUES_DE,
-    )
+    /** Desfase de relojes que todavía se acepta: más allá, la fecha es dudosa y el dato no se da por fresco. */
+    val TOLERANCIA_FUTURO: Duration = Duration.ofMinutes(10)
+
+    fun medir(dato: DatoDeUso, ahora: Instant): Medicion {
+        val edad = Duration.between(dato.actualizado, ahora)
+        val futuro = edad.negated() > TOLERANCIA_FUTURO
+        return Medicion(
+            semana = dato.semana?.let { semana(it, ahora) },
+            sesion = dato.sesion?.takeIf { ahora.isBefore(it.reinicia) },
+            actualizado = dato.actualizado,
+            viejo = futuro || edad > VIEJO_DESPUES_DE,
+            futuro = futuro,
+        )
+    }
 
     private fun semana(ventana: VentanaDeUso, ahora: Instant): Semana {
         val posicion = VentanaSemanal.en(ventana.reinicia, ahora)

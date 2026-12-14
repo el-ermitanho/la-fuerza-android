@@ -77,8 +77,20 @@ class MedirUsoTest {
     @Test fun `el dato de mas de seis horas es viejo`() =
         assertTrue(MedirUso.medir(dato(actualizado = mitad), mitad.plus(Duration.ofHours(6)).plusSeconds(1)).viejo)
 
-    @Test fun `un dato con fecha futura no es viejo`() =
-        assertFalse(MedirUso.medir(dato(actualizado = mitad.plusSeconds(600)), mitad).viejo)
+    @Test fun `un dato hasta diez minutos en el futuro no es viejo ni dudoso`() {
+        val m = MedirUso.medir(dato(actualizado = mitad.plusSeconds(600)), mitad)
+        assertFalse(m.viejo)
+        assertFalse(m.futuro)
+    }
+
+    @Test fun `un dato a mas de diez minutos en el futuro es dudoso y cuenta como viejo`() {
+        val m = MedirUso.medir(dato(actualizado = mitad.plusSeconds(601)), mitad)
+        assertTrue(m.futuro)
+        assertTrue(m.viejo)
+    }
+
+    @Test fun `una fecha del anio 9999 no anula el dato viejo`() =
+        assertTrue(MedirUso.medir(dato(actualizado = Instant.parse("9999-12-31T23:59:59Z")), mitad).viejo)
 
     @Test fun `la semana se mide aunque el dato sea viejo`() =
         assertNotNull(MedirUso.medir(dato(actualizado = mitad.minus(Duration.ofDays(2))), mitad).semana)

@@ -2,7 +2,8 @@
 #
 # Lo lanza LineaDeEstado.ps1 en segundo plano. Un mutex con nombre evita dos publicaciones a la vez.
 # Toma el pendiente-*.json más reciente de %APPDATA%\LaFuerza (y descarta los demás), lee el token
-# cifrado con DPAPI, hace GET (sha) y PUT. Solo habla con https://api.github.com.
+# cifrado con DPAPI, comprueba una vez al día que el repo siga privado (repo.json), hace GET (sha) y PUT.
+# Solo habla con https://api.github.com.
 # Resultado al registro local (enmascarado). El token nunca se escribe en ningún lado.
 
 param(
@@ -13,33 +14,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $script:AgenteUsuario = 'LaFuerza-PC/0.2 (+linea-de-estado)'
 $script:TiempoMaximo = 10
-
-function Get-UsoPendiente {
-    param($Rutas)
-    $archivos = @(Get-ChildItem -LiteralPath $Rutas.Datos -Filter 'pendiente-*.json' -File -ErrorAction SilentlyContinue)
-    $candidatos = foreach ($a in $archivos) {
-        $texto = $null
-        try { $texto = [IO.File]::ReadAllText($a.FullName, [Text.Encoding]::UTF8) } catch { }
-        Remove-Item -LiteralPath $a.FullName -Force -ErrorAction SilentlyContinue
-        if ($texto) { $texto }
-    }
-    return (Select-UsoMasReciente -Textos @($candidatos))
-}
-
-function Read-TokenCifrado {
-    param([string]$Ruta)
-    $cifrado = ([IO.File]::ReadAllText($Ruta)).Trim()
-    $seguro = ConvertTo-SecureString -String $cifrado
-    $puntero = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
-    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($puntero) }
-    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($puntero) }
-}
-
-function Enable-Tls12 {
-    if ($PSVersionTable.PSVersion.Major -le 5) {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    }
-}
 
 function Get-CodigoHttp {
     param($RegistroError)
@@ -58,11 +32,7 @@ function Invoke-GitHub {
     $parametros = @{
         Method             = $Metodo
         Uri                = $uri
-        Headers            = @{
-            Authorization          = 'Bearer ' + $Token
-            Accept                 = 'application/vnd.github+json'
-            'X-GitHub-Api-Version' = '2022-11-28'
-        }
+        Headers            = New-CabecerasGitHub $Token
         UserAgent          = $script:AgenteUsuario
         TimeoutSec         = $script:TiempoMaximo
         MaximumRedirection = 0
@@ -121,6 +91,24 @@ function Get-PistaError {
     }
 }
 
+# B-3: como máximo una vez al día (o siempre, si la última vez no estaba bien) se comprueba que el repo
+# siga PRIVADO, que el token pueda escribir y que no sea clásico. Si algo falla, NO se publica.
+function Test-RepoApto {
+    param($Rutas, $Ajustes, [string]$Token)
+    $ahora = Get-AhoraUnix
+    if (-not (Test-DebeComprobarPrivacidad -Cache (Read-ArchivoJson $Rutas.Privacidad) -Ahora $ahora)) { return $true }
+    $consulta = Invoke-ConsultaRepo -Dueno $Ajustes.Dueno -Repo $Ajustes.Repo -Token $Token -AgenteUsuario $script:AgenteUsuario
+    $veredicto = Test-PermisosRepo -Repo $consulta.Repo -Cabeceras $consulta.Cabeceras
+    $apto = (@($veredicto.Errores).Count -eq 0)
+    $motivo = @($veredicto.Errores) -join ' '
+    Write-ArchivoTextoAtomico $Rutas.Privacidad ((New-CachePrivacidad -Ahora $ahora -Apto $apto -Motivo $motivo) | ConvertTo-Json -Compress)
+    foreach ($aviso in @($veredicto.Avisos)) { Write-Registro -Rutas $Rutas -Mensaje ('aviso: ' + $aviso) }
+    if (-not $apto) {
+        Write-Registro -Rutas $Rutas -Mensaje ('AVISO: NO se publica. ' + $motivo + ' Se volverá a comprobar en la próxima publicación.')
+    }
+    return $apto
+}
+
 function Set-EstadoReintento {
     param($Rutas, $Ajustes)
     $estado = Read-ArchivoJson $Rutas.Estado
@@ -131,12 +119,13 @@ function Set-EstadoReintento {
 function Invoke-Publicacion {
     param($Rutas)
     $ajustes = Get-AjustesLaFuerza $Rutas
-    $uso = Get-UsoPendiente $Rutas
+    $uso = Read-UsoPendiente -Carpeta $Rutas.Datos
     if (-not $uso) { return }
     $token = $null
     try {
         $token = Read-TokenCifrado $Rutas.Token
         Enable-Tls12
+        if (-not (Test-RepoApto -Rutas $Rutas -Ajustes $ajustes -Token $token)) { return }
         Publish-Uso -Ajustes $ajustes -Token $token -UsoJson $uso
         Write-Registro -Rutas $Rutas -Mensaje ('publicado: ' + (New-MensajeCommit -UsoJson $uso))
     }

@@ -10,11 +10,19 @@ import io.github.el_ermitanho.lafuerza.app.dominio.VentanaDeUso
 import java.time.Duration
 import java.time.Instant
 
-/** Por qué no hay número, o qué advertencia lleva. Incluye una entrada por cada [Falla], con el mismo nombre. */
-enum class Motivo {
-    SIN_DATOS, SIN_SEMANA,
-    SIN_TOKEN, SIN_REPOSITORIO, TOKEN_RECHAZADO, SIN_PERMISO, NO_ENCONTRADO,
-    LIMITE_DE_PETICIONES, SIN_CONEXION, RESPUESTA_INVALIDA, FORMATO_NO_SOPORTADO, SERVIDOR,
+/** Por qué no hay número, o qué advertencia lleva. */
+sealed interface Motivo {
+    /** Todavía no hay ninguna lectura. */
+    data object SinDatos : Motivo
+
+    /** `uso.json` no trae la ventana semanal. */
+    data object SinSemana : Motivo
+
+    /** «Probar» comprobó que el repositorio de datos se puede leer sin token. */
+    data object RepoPublico : Motivo
+
+    /** La última consulta falló. */
+    data class PorFalla(val falla: Falla) : Motivo
 }
 
 /** Color del velocímetro: el ritmo, o atenuado si el dato es viejo o no hay dato. */
@@ -30,40 +38,58 @@ data class ModeloWidget(
     val tono: Tono,
     val motivo: Motivo?,
     val reinicia: Instant?,
+    /** Edad del dato; null si no hay dato o si su fecha es futura (no se puede saber). */
     val actualizadoHace: Duration?,
     val viejo: Boolean,
+    /** La fecha del dato está en el futuro (reloj del PC adelantado o dato alterado): cuenta como viejo. */
+    val fechaFutura: Boolean,
     val reiniciada: Boolean,
     val sesion: VentanaDeUso?,
 )
 
 /** Convierte la última lectura en lo que se ve en [ahora]. Pura. */
 object PresentadorWidget {
-    private val VACIO = ModeloWidget(null, null, null, Tono.ATENUADO, Motivo.SIN_DATOS, null, null, false, false, null)
+    private val VACIO = ModeloWidget(
+        usado = null, tiempo = null, ritmo = null, tono = Tono.ATENUADO, motivo = Motivo.SinDatos, reinicia = null,
+        actualizadoHace = null, viejo = false, fechaFutura = false, reiniciada = false, sesion = null,
+    )
 
-    fun presentar(lectura: UltimaLectura?, ahora: Instant): ModeloWidget {
-        val dato = lectura?.dato
-            ?: return VACIO.copy(motivo = lectura?.falla?.let(::motivoDe) ?: Motivo.SIN_DATOS)
-        val m = MedirUso.medir(dato, ahora)
-        val semana = m.semana
+    /** [repoPublico]: lo que guardó la última comprobación de «Probar»; si es true, el aviso manda. */
+    fun presentar(lectura: UltimaLectura?, ahora: Instant, repoPublico: Boolean = false): ModeloWidget {
+        val modelo = modeloDe(lectura, ahora)
+        return if (repoPublico) modelo.copy(motivo = Motivo.RepoPublico) else modelo
+    }
+
+    fun tonoDe(ritmo: Ritmo): Tono = when (ritmo) {
+        Ritmo.HOLGADO -> Tono.HOLGADO
+        Ritmo.PAREJO -> Tono.PAREJO
+        Ritmo.ADELANTADO -> Tono.ADELANTADO
+        Ritmo.AGOTADO -> Tono.AGOTADO
+    }
+
+    private fun modeloDe(lectura: UltimaLectura?, ahora: Instant): ModeloWidget {
+        val falla = lectura?.falla?.let { Motivo.PorFalla(it) }
+        val dato = lectura?.dato ?: return VACIO.copy(motivo = falla ?: Motivo.SinDatos)
+        val medicion = MedirUso.medir(dato, ahora)
+        val semana = medicion.semana
         return ModeloWidget(
             usado = semana?.usado,
             tiempo = semana?.tiempo,
             ritmo = semana?.ritmo,
-            tono = tonoDe(m),
-            motivo = lectura.falla?.let(::motivoDe) ?: Motivo.SIN_SEMANA.takeIf { semana == null },
+            tono = tonoDe(medicion),
+            motivo = falla ?: Motivo.SinSemana.takeIf { semana == null },
             reinicia = semana?.reinicia,
-            actualizadoHace = Duration.between(m.actualizado, ahora),
-            viejo = m.viejo,
-            reiniciada = semana?.reiniciada ?: false,
-            sesion = m.sesion,
+            actualizadoHace = Duration.between(medicion.actualizado, ahora).takeUnless { medicion.futuro },
+            viejo = medicion.viejo,
+            fechaFutura = medicion.futuro,
+            reiniciada = semana?.reiniciada == true,
+            sesion = medicion.sesion,
         )
     }
 
-    private fun tonoDe(m: Medicion): Tono {
-        val ritmo = m.semana?.ritmo
-        if (ritmo == null || m.viejo) return Tono.ATENUADO
-        return Tono.valueOf(ritmo.name)
+    private fun tonoDe(medicion: Medicion): Tono {
+        val ritmo = medicion.semana?.ritmo
+        if (ritmo == null || medicion.viejo) return Tono.ATENUADO
+        return tonoDe(ritmo)
     }
-
-    private fun motivoDe(falla: Falla): Motivo = Motivo.valueOf(falla.name)
 }

@@ -11,11 +11,14 @@ sealed interface OrigenEscrito {
 }
 
 /**
- * Reglas de frontera para dueño, repositorio, rama y ruta. Más estrictas que GitHub a propósito:
- * nada de `..`, ni `/` al inicio o al final, ni caracteres que haya que escapar.
+ * Reglas de frontera para dueño, repositorio, rama y ruta, las mismas que usa el PC (`pc/`):
+ * - dueño: letras, cifras y guiones, sin guion inicial, hasta 39 (sin `.` ni `_`, como en GitHub);
+ * - repositorio: letras, cifras, `-`, `_` y `.`, hasta 100, y no puede ser `.` ni `..`.
+ * Rama y ruta son más estrictas que GitHub a propósito: nada de `..`, ni `/` al inicio o al final,
+ * ni caracteres que haya que escapar.
  */
 object ValidadorDeOrigen {
-    private val DUENO = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
+    private val DUENO = Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}")
     private val REPO = Regex("[A-Za-z0-9._-]{1,100}")
     private val RAMA = Regex("[A-Za-z0-9._/-]{1,255}")
     private val SEGMENTO = Regex("[A-Za-z0-9._-]+")
@@ -33,7 +36,7 @@ object ValidadorDeOrigen {
         return OrigenEscrito.Invalido(campo)
     }
 
-    private fun repoValido(r: String) = REPO.matches(r) && r != "." && ".." !in r
+    private fun repoValido(r: String) = REPO.matches(r) && r != "." && r != ".."
 
     private fun ramaValida(r: String) = RAMA.matches(r) && !r.startsWith("-") && !r.endsWith(".lock") &&
         sinBarrasSueltas(r) && ".." !in r

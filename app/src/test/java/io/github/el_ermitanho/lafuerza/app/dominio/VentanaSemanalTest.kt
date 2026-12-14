@@ -53,6 +53,18 @@ class VentanaSemanalTest {
         assertEquals(100.0 / 7, p.tiempo.valor, 1e-9)
     }
 
+    @Test fun `a catorce dias exactos del reinicio el proximo es a los veintiuno`() {
+        val p = VentanaSemanal.en(reinicia, reinicia.plus(Duration.ofDays(14)))
+        assertTrue(p.reiniciada)
+        assertEquals(reinicia.plus(Duration.ofDays(21)), p.proximoReinicio)
+        assertEquals(0.0, p.tiempo.valor, 0.0)
+    }
+
+    @Test fun `un milisegundo antes de los catorce dias sigue en la semana anterior`() {
+        val p = VentanaSemanal.en(reinicia, reinicia.plus(Duration.ofDays(14)).minusMillis(1))
+        assertEquals(reinicia.plus(Duration.ofDays(14)), p.proximoReinicio)
+    }
+
     @Test fun `si el reinicio esta a mas de una semana el tiempo se queda en cero`() {
         val p = VentanaSemanal.en(reinicia, inicio.minus(Duration.ofDays(2)))
         assertFalse(p.reiniciada)

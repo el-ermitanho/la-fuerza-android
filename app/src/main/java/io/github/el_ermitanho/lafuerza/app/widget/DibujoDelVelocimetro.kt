@@ -11,37 +11,40 @@ import android.graphics.RectF
  */
 object DibujoDelVelocimetro {
 
-    fun dibujar(modelo: ModeloWidget, lado: Int, pequeno: Boolean, oscuro: Boolean): Bitmap {
+    fun dibujar(modelo: ModeloWidget, lado: Int, escala: Escala, fondo: Fondo): Bitmap {
         val g = Velocimetro.geometria(lado)
-        val c = PaletaDelVelocimetro.de(modelo.tono, oscuro)
+        val c = PaletaDelVelocimetro.de(modelo.tono, fondo)
         val bitmap = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
         val lienzo = Canvas(bitmap)
         val caja = RectF(g.centro - g.radio, g.centro - g.radio, g.centro + g.radio, g.centro + g.radio)
         val arco = trazo(g.grosor, Paint.Cap.BUTT)
-        Velocimetro.ZONAS.forEach { z ->
-            arco.color = c.zona(z.zona)
-            lienzo.drawArc(caja, z.inicio, z.barrido, false, arco)
+        Velocimetro.FRANJAS.forEach { f ->
+            arco.color = c.franja(f.franja)
+            lienzo.drawArc(caja, f.inicio, f.barrido, false, arco)
         }
-        marcas(lienzo, g, c, pequeno)
-        if (modelo.usado != null) {
-            val barrido = Velocimetro.barrido(modelo.usado)
-            if (barrido > 0f) {
-                lienzo.drawArc(caja, Velocimetro.INICIO, barrido, false, trazo(g.grosor, Paint.Cap.ROUND).apply { color = c.recorrido })
-            }
+        marcas(lienzo, g, c, escala)
+        Velocimetro.tramoRecorrido(modelo.usado, g)?.let { tramo ->
+            val pincel = trazo(g.grosor, extremo(tramo.extremo)).apply { color = c.recorrido }
+            lienzo.drawArc(caja, tramo.inicio, tramo.barrido, false, pincel)
         }
         modelo.tiempo?.let { referencia(lienzo, g, c, Velocimetro.angulo(it)) }
         if (modelo.usado != null) aguja(lienzo, g, c, Velocimetro.angulo(modelo.usado))
         return bitmap
     }
 
-    private fun marcas(lienzo: Canvas, g: GeometriaDelVelocimetro, c: ColoresDelVelocimetro, pequeno: Boolean) {
+    private fun extremo(e: Extremo): Paint.Cap = when (e) {
+        Extremo.REDONDO -> Paint.Cap.ROUND
+        Extremo.RECTO -> Paint.Cap.BUTT
+    }
+
+    private fun marcas(lienzo: Canvas, g: GeometriaDelVelocimetro, c: ColoresDelVelocimetro, escala: Escala) {
         val pincel = trazo(g.anchoMarca, Paint.Cap.ROUND).apply { color = c.marcas }
         val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = c.marcas
             textSize = g.tamanoEtiqueta
             textAlign = Paint.Align.CENTER
         }
-        Velocimetro.marcas(pequeno).forEach { m ->
+        Velocimetro.marcas(escala).forEach { m ->
             val largo = if (m.mayor) g.largoMarcaMayor else g.largoMarca
             linea(lienzo, g, m.angulo, g.marcaExterior - largo, g.marcaExterior, pincel)
             m.etiqueta?.let {

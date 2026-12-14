@@ -18,14 +18,21 @@ interface RepositorioDeLecturas {
     fun guardar(lectura: UltimaLectura)
 }
 
-/** Decide qué guardar: si la consulta falló por algo pasajero, se deja el dato anterior. */
+/**
+ * Decide qué guardar. Si la consulta falló por algo pasajero, o porque `uso.json` vino malo (una fecha fuera
+ * de rango o una versión nueva), se deja el dato anterior, marcado con la falla; con el tiempo pasa a «dato viejo».
+ * Si falló el acceso (token, permisos, repositorio), se descarta: ya no se puede confiar en que sea de quien lo pidió.
+ */
 object CombinadorDeLecturas {
-    private val FALLAS_PASAJERAS = setOf(Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR)
+    private val FALLAS_QUE_CONSERVAN_EL_DATO = setOf(
+        Falla.LIMITE_DE_PETICIONES, Falla.SIN_CONEXION, Falla.SERVIDOR,
+        Falla.RESPUESTA_INVALIDA, Falla.FORMATO_NO_SOPORTADO,
+    )
 
     fun combinar(anterior: UltimaLectura?, uso: Uso, ahora: Instant): UltimaLectura = when (uso) {
         is Uso.Leido -> UltimaLectura(uso.dato, null, ahora)
         is Uso.NoLeido -> {
-            val conservado = anterior?.dato?.takeIf { uso.falla in FALLAS_PASAJERAS }
+            val conservado = anterior?.dato?.takeIf { uso.falla in FALLAS_QUE_CONSERVAN_EL_DATO }
             UltimaLectura(conservado, uso.falla, ahora)
         }
     }
@@ -51,7 +58,7 @@ object CodificadorDeLectura {
         }
     }
 
-    fun decodificar(datos: Map<String, String>): UltimaLectura? = siEsValido {
+    fun decodificar(datos: Map<String, String>): UltimaLectura? = nullSiCorrupto {
         UltimaLectura(
             dato = datos[ACTUALIZADO]?.let { dato(it, datos) },
             falla = datos[FALLA]?.let { Falla.valueOf(it) },

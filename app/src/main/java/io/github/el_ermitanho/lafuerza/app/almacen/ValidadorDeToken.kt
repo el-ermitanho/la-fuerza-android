@@ -1,7 +1,7 @@
 package io.github.el_ermitanho.lafuerza.app.almacen
 
 /** Qué tiene de malo el token escrito. Nunca lleva el token. */
-enum class ProblemaDeToken { VACIO, PREFIJO, CARACTERES, LARGO }
+enum class ProblemaDeToken { VACIO, CLASICO, PREFIJO, CARACTERES, LARGO }
 
 sealed interface TokenEscrito {
     data class Valido(val token: String) : TokenEscrito {
@@ -11,20 +11,23 @@ sealed interface TokenEscrito {
 }
 
 /**
- * Reglas de frontera para el token de GitHub del celular (fine-grained, solo lectura).
- * Se aceptan `github_pat_…` (fine-grained) y `ghp_…` (clásico); nunca se registra ni se muestra.
+ * Reglas de frontera para el token de GitHub del celular: solo fine-grained (`github_pat_…`), que se puede
+ * limitar a un repositorio y a solo lectura. Un clásico (`ghp_…`) alcanza a todos los repos y se rechaza.
+ * Nunca se registra ni se muestra.
  */
 object ValidadorDeToken {
-    /** `ghp_` + 36. Un fine-grained mide 93. */
+    /** Un fine-grained mide 93; menos de 40 no es un token. */
     const val LARGO_MINIMO = 40
     const val LARGO_MAXIMO = 255
-    private val PREFIJOS = listOf("github_pat_", "ghp_")
+    private const val PREFIJO = "github_pat_"
+    private const val PREFIJO_CLASICO = "ghp_"
 
     fun validar(texto: String): TokenEscrito {
         val limpio = texto.trim()
         val problema = when {
             limpio.isEmpty() -> ProblemaDeToken.VACIO
-            PREFIJOS.none { limpio.startsWith(it) } -> ProblemaDeToken.PREFIJO
+            limpio.startsWith(PREFIJO_CLASICO) -> ProblemaDeToken.CLASICO
+            !limpio.startsWith(PREFIJO) -> ProblemaDeToken.PREFIJO
             !limpio.all(::esPermitido) -> ProblemaDeToken.CARACTERES
             limpio.length !in LARGO_MINIMO..LARGO_MAXIMO -> ProblemaDeToken.LARGO
             else -> return TokenEscrito.Valido(limpio)
