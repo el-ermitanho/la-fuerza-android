@@ -14,10 +14,12 @@
 <path d="M194 240 H202 L198 245 Z" fill="#1f2a5c"/>
 <path d="M198 245 V249 M198 249 Q193 252 190 249 M198 249 Q203 252 206 249" stroke="#1f2a5c" stroke-width="2" fill="none" stroke-linecap="round"/>
 <path d="M170 262 C166 290 176 318 184 330 H236 C244 312 246 284 226 262 Z" fill="#1f2a5c"/>
-<!-- las dos barras: tokens y semana -->
-<rect x="56" y="362" width="168" height="18" rx="9" fill="#1f2a5c" stroke="#f4a582" stroke-width="2.5"/>
-<rect x="61" y="367" width="104" height="8" rx="4" fill="#f4a582"/>
-<rect x="56" y="392" width="168" height="18" rx="9" fill="#1f2a5c" stroke="#f4a582" stroke-width="2.5"/>
-<rect x="61" y="397" width="70" height="8" rx="4" fill="#f4a582"/>
+<!-- el velocímetro: arco de 240°, tramo recorrido (semana usada), marca del tiempo y aguja -->
+<circle cx="140" cy="400" r="44" fill="#1f2a5c"/>
+<path d="M114.02 415 A30 30 0 1 1 165.98 415" fill="none" stroke="#f4a582" stroke-opacity="0.35" stroke-width="8"/>
+<path d="M114.02 415 A30 30 0 0 1 128.95 372.11" fill="none" stroke="#f4a582" stroke-width="8" stroke-linecap="round"/>
+<path d="M144.57 378.48 L147.48 364.79" stroke="#fbe9df" stroke-width="3" stroke-linecap="round"/>
+<path d="M140 400 L131.90 379.55" stroke="#f4a582" stroke-width="3" stroke-linecap="round"/>
+<circle cx="140" cy="400" r="4" fill="#f4a582"/>
 <path d="M44 150L45.5 153.5L49 155L45.5 156.5L44 160L42.5 156.5L39 155L42.5 153.5Z" fill="#f4a582"/><path d="M238 120L239.5 123.5L243 125L239.5 126.5L238 130L236.5 126.5L233 125L236.5 123.5Z" fill="#f4a582"/>
 <text x="140" y="40" text-anchor="middle" fill="#f4a582" font-family="'Helvetica Neue', Arial, sans-serif" font-size="16" letter-spacing="7" font-weight="bold">VIII</text><text x="140" y="452" text-anchor="middle" fill="#f4a582" font-family="'Helvetica Neue', Arial, sans-serif" font-size="18" letter-spacing="8" font-weight="bold">LA FUERZA</text></g></svg>

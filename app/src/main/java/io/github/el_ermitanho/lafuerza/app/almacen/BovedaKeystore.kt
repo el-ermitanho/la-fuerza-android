@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.AEADBadTagException
@@ -14,9 +15,10 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Guarda un único secreto (desde la 0.2, el token de GitHub de solo lectura). */
 interface BovedaDeClave {
     /**
-     * La clave, o null si no hay o no se pudo descifrar. Nunca lanza. Solo se borra si ya no se puede
+     * El secreto, o null si no hay o no se pudo descifrar. Nunca lanza. Solo se borra si ya no se puede
      * recuperar (datos alterados, llave perdida o invalidada); un fallo pasajero del Keystore no la destruye.
      */
     fun leer(): String?
@@ -30,10 +32,17 @@ interface BovedaDeClave {
 /** La llave del Keystore ya no existe (se desinstaló o se borró): lo cifrado no se puede recuperar. */
 private class LlavePerdida : GeneralSecurityException("Llave perdida")
 
-/** Clave cifrada con AES-256-GCM; la llave vive en el Android Keystore y nunca sale de él. */
-class BovedaKeystore(context: Context) : BovedaDeClave {
+/**
+ * Secreto cifrado con AES-256-GCM; la llave vive en el Android Keystore y nunca sale de él.
+ * Cada bóveda tiene sus propias preferencias y su propio alias de llave.
+ */
+class BovedaKeystore private constructor(
+    context: Context,
+    nombrePreferencias: String,
+    private val alias: String,
+) : BovedaDeClave {
     private val preferencias: SharedPreferences = context.applicationContext
-        .getSharedPreferences(NOMBRE_PREFERENCIAS, Context.MODE_PRIVATE)
+        .getSharedPreferences(nombrePreferencias, Context.MODE_PRIVATE)
 
     override fun leer(): String? {
         val iv = preferencias.getString(CAMPO_IV, null) ?: return null
@@ -71,6 +80,20 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
     override fun hayClave(): Boolean =
         preferencias.contains(CAMPO_IV) && preferencias.contains(CAMPO_CIFRADO)
 
+    /** Si la llave sigue en el Keystore; null si el Keystore no respondió (no se sabe). */
+    internal fun tieneLlave(): Boolean? =
+        try {
+            almacenDeLlaves().containsAlias(alias)
+        } catch (e: GeneralSecurityException) {
+            null
+        } catch (e: IOException) {
+            null
+        }
+
+    /** Comprobado: no queda nada cifrado y la llave ya no está en el Keystore. */
+    internal fun quedoBorrada(): Boolean =
+        !preferencias.contains(CAMPO_IV) && !preferencias.contains(CAMPO_CIFRADO) && tieneLlave() == false
+
     /** Si la llave se perdió, se crea una nueva y se prueba una vez más. Sin datos de la clave en el error. */
     private fun cifrarConReintento(datos: ByteArray): Pair<ByteArray, ByteArray> =
         try {
@@ -80,7 +103,7 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
             try {
                 cifrar(datos)
             } catch (e2: GeneralSecurityException) {
-                throw IllegalStateException("No se pudo cifrar la clave")
+                throw IllegalStateException("No se pudo cifrar el secreto")
             }
         }
 
@@ -96,7 +119,7 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
         return String(cifrador.doFinal(cifrado), Charsets.UTF_8)
     }
 
-    private fun buscarLlave(): SecretKey? = almacenDeLlaves().getKey(ALIAS, null) as? SecretKey
+    private fun buscarLlave(): SecretKey? = almacenDeLlaves().getKey(alias, null) as? SecretKey
 
     private fun llaveExistente(): SecretKey = buscarLlave() ?: throw LlavePerdida()
 
@@ -104,7 +127,7 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
 
     private fun crearLlave(): SecretKey {
         val especificacion = KeyGenParameterSpec.Builder(
-            ALIAS,
+            alias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -122,14 +145,17 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
 
     private fun olvidarLlave() {
         try {
-            almacenDeLlaves().deleteEntry(ALIAS)
+            almacenDeLlaves().deleteEntry(alias)
         } catch (e: GeneralSecurityException) {
-            // Sin llave que borrar: no hay nada más que hacer.
+            // Sin llave que borrar, o Keystore ocupado: quien necesite saberlo lo comprueba con tieneLlave().
+        } catch (e: IOException) {
+            // KeyStore.load puede fallar al leer: igual.
         }
     }
 
+    /** commit(): lo borrado tiene que estar fuera del disco antes de seguir (la migración lo comprueba). */
     private fun borrarTodo(): String? {
-        preferencias.edit().remove(CAMPO_IV).remove(CAMPO_CIFRADO).apply()
+        preferencias.edit().remove(CAMPO_IV).remove(CAMPO_CIFRADO).commit()
         olvidarLlave()
         return null
     }
@@ -138,14 +164,20 @@ class BovedaKeystore(context: Context) : BovedaDeClave {
 
     private fun decodificar(texto: String): ByteArray = Base64.decode(texto, Base64.NO_WRAP)
 
-    private companion object {
-        const val PROVEEDOR = "AndroidKeyStore"
-        const val ALIAS = "lafuerza.clave_api.v1"
-        const val TRANSFORMACION = "AES/GCM/NoPadding"
-        const val TAMANO_DE_LLAVE = 256
-        const val BITS_DE_ETIQUETA = 128
-        const val NOMBRE_PREFERENCIAS = "boveda"
-        const val CAMPO_IV = "iv"
-        const val CAMPO_CIFRADO = "cifrado"
+    companion object {
+        private const val PROVEEDOR = "AndroidKeyStore"
+        private const val TRANSFORMACION = "AES/GCM/NoPadding"
+        private const val TAMANO_DE_LLAVE = 256
+        private const val BITS_DE_ETIQUETA = 128
+        private const val CAMPO_IV = "iv"
+        private const val CAMPO_CIFRADO = "cifrado"
+
+        /** El token de GitHub de solo lectura (0.2 en adelante). */
+        fun delToken(context: Context): BovedaDeClave =
+            BovedaKeystore(context, "boveda_github", "lafuerza.token_github.v1")
+
+        /** La clave de administrador de Anthropic de la 0.1: solo para borrarla al migrar. */
+        internal fun deLaClaveVieja(context: Context): BovedaKeystore =
+            BovedaKeystore(context, "boveda", "lafuerza.clave_api.v1")
     }
 }

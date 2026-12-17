@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Único permiso: leer el informe de uso de la API de Anthropic (solo HTTPS, ver seguridad_red.xml). -->
+    <!-- Único permiso: leer uso.json con la API de GitHub (solo GET y solo HTTPS a api.github.com; ver seguridad_red.xml y TransporteHttps). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

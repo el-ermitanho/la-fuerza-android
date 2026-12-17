@@ -9,29 +9,29 @@ class RitmoYPorcentajeTest {
     private fun p(valor: Double) = Porcentaje.de(valor, 100.0)
 
     @Test
-    fun `gasto igual al tiempo es parejo`() {
-        assertEquals(Ritmo.PAREJO, Ritmo.de(tokens = p(40.0), tiempo = p(40.0)))
+    fun `uso igual al tiempo es parejo`() {
+        assertEquals(Ritmo.PAREJO, Ritmo.de(usado = p(40.0), tiempo = p(40.0)))
     }
 
     @Test
     fun `dentro de la tolerancia sigue parejo`() {
-        assertEquals(Ritmo.PAREJO, Ritmo.de(tokens = p(45.0), tiempo = p(40.0)))
-        assertEquals(Ritmo.PAREJO, Ritmo.de(tokens = p(35.0), tiempo = p(40.0)))
+        assertEquals(Ritmo.PAREJO, Ritmo.de(usado = p(45.0), tiempo = p(40.0)))
+        assertEquals(Ritmo.PAREJO, Ritmo.de(usado = p(35.0), tiempo = p(40.0)))
     }
 
     @Test
-    fun `gastar mas rapido que el tiempo es ir adelantado`() {
-        assertEquals(Ritmo.ADELANTADO, Ritmo.de(tokens = p(45.1), tiempo = p(40.0)))
+    fun `usar mas rapido que el tiempo es ir adelantado`() {
+        assertEquals(Ritmo.ADELANTADO, Ritmo.de(usado = p(45.1), tiempo = p(40.0)))
     }
 
     @Test
-    fun `gastar mas despacio es ir holgado`() {
-        assertEquals(Ritmo.HOLGADO, Ritmo.de(tokens = p(34.9), tiempo = p(40.0)))
+    fun `usar mas despacio es ir holgado`() {
+        assertEquals(Ritmo.HOLGADO, Ritmo.de(usado = p(34.9), tiempo = p(40.0)))
     }
 
     @Test
     fun `llegar al cien es agotado aunque el tiempo tambien vaya en cien`() {
-        assertEquals(Ritmo.AGOTADO, Ritmo.de(tokens = p(100.0), tiempo = p(100.0)))
+        assertEquals(Ritmo.AGOTADO, Ritmo.de(usado = p(100.0), tiempo = p(100.0)))
     }
 
     @Test
@@ -53,5 +53,23 @@ class RitmoYPorcentajeTest {
     @Test
     fun `la parte no puede ser negativa`() {
         assertThrows(IllegalArgumentException::class.java) { Porcentaje.de(-1.0, 10.0) }
+    }
+
+    @Test
+    fun `cero es cero`() {
+        assertEquals(0.0, Porcentaje.CERO.valor, 0.0)
+    }
+
+    @Test
+    fun `acotado deja el valor entre cero y cien`() {
+        assertEquals(0.0, Porcentaje.acotado(-3.0).valor, 0.0)
+        assertEquals(41.2, Porcentaje.acotado(41.2).valor, 0.0)
+        assertEquals(100.0, Porcentaje.acotado(250.0).valor, 0.0)
+    }
+
+    @Test
+    fun `acotado rechaza lo que no es un numero finito`() {
+        assertThrows(IllegalArgumentException::class.java) { Porcentaje.acotado(Double.NaN) }
+        assertThrows(IllegalArgumentException::class.java) { Porcentaje.acotado(Double.POSITIVE_INFINITY) }
     }
 }

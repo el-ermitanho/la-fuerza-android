@@ -105,8 +105,8 @@ private class AnalizadorJson(private val texto: String) {
         while (i < texto.length && texto[i] in "+-.eE0123456789") i++
         val token = texto.substring(inicio, i)
         if (!NUMERO_JSON.matches(token)) { i = inicio; fallar("valor inválido") }
-        val entero = if (token.any { it in ".eE" }) null else token.toLongOrNull()
-        return entero ?: token.toDouble()
+        // toLongOrNull da null con «.», «e» o si no cabe en un Long: entonces es Double.
+        return token.toLongOrNull() ?: token.toDouble()
     }
 
     private fun cadena(): String {

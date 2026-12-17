@@ -67,6 +67,29 @@ class JsonTest {
         assertNotNull(Json.parsear("[".repeat(n) + "]".repeat(n)))
     }
 
+    @Test fun laProfundidadMaximaSon32TambienEnObjetos() {
+        assertNotNull(Json.parsear("[".repeat(33) + "]".repeat(33))) // 32 niveles por dentro de la raíz
+        invalido("[".repeat(34) + "]".repeat(34))
+        assertNotNull(Json.parsear("{\"a\":".repeat(32) + "1" + "}".repeat(32)))
+        invalido("{\"a\":".repeat(33) + "1" + "}".repeat(33))
+    }
+
+    @Test fun elTopeDeCaracteresSonDosMillones() {
+        val justo = "\"" + "a".repeat(2_000_000 - 2) + "\""
+        assertEquals(2_000_000, justo.length)
+        assertEquals(1_999_998, (Json.parsear(justo) as String).length)
+        invalido(justo + " ")
+    }
+
+    @Test fun elRetornoDeCarroEsBlanco() =
+        assertEquals(emptyMap<String, Any?>(), Json.parsear("{\r\n\t }\r\n"))
+
+    @Test fun unicodeConLetrasHexadecimalesAltas() {
+        assertEquals("\u00ff", Json.parsear("\"\\u00ff\""))
+        assertEquals("\u00ff", Json.parsear("\"\\u00FF\""))
+        assertEquals("\u0fef", Json.parsear("\"\\u0fef\""))
+    }
+
     @Test fun rechazaDocumentoGigante() {
         invalido("\"" + "a".repeat(Json.MAX_CARACTERES) + "\"")
     }

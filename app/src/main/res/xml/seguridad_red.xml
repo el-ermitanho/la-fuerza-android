@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- La app solo habla con la API de Anthropic y siempre por HTTPS. Nada en texto claro. -->
+<!-- La app solo habla con api.github.com (lo exige TransporteHttps) y siempre por HTTPS. Nada en texto claro. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
