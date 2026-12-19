@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460" width="460" height="460">
+<!-- La Fuerza: el gato bajo el lazo infinito. Mismo estilo que el avatar de El Ermitaño (el búho). -->
+<defs><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a5c"/><stop offset="1" stop-color="#f4a582"/></linearGradient></defs>
+<rect width="460" height="460" fill="url(#d)"/>
+<g fill="#f4a582"><path d="M90 90 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3 Z"/><path d="M372 112 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3 Z"/><path d="M62 236 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2 Z"/></g>
+<circle cx="230" cy="212" r="130" fill="#f4a582" fill-opacity=".22"/>
+<circle cx="230" cy="212" r="92" fill="#f4a582" fill-opacity=".3"/>
+<!-- lazo infinito -->
+<path d="M230 50 C216 31 186 31 186 50 C186 69 216 69 230 50 C244 31 274 31 274 50 C274 69 244 69 230 50 Z" fill="none" stroke="#f4a582" stroke-width="7"/>
+<!-- saliente de roca -->
+<path d="M460 300 L432 312 L410 338 L340 346 L96 344 L52 354 L84 370 L150 378 L186 396 L262 404 L300 430 L352 438 L372 460 H460 Z" fill="#1f2a5c"/>
+<path d="M112 356 l52 2 M190 380 l44 4 M318 366 l48 -4 l22 14 M340 412 l34 4 M426 334 l14 30 l-8 28" stroke="#f4a582" stroke-opacity=".3" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- ramitas -->
+<path d="M104 346 C100 326 92 312 78 302" stroke="#1f2a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M78 302 c-2 -14 -14 -22 -24 -20 c0 12 10 22 24 20 Z M97 324 c12 -2 20 -12 18 -22 c-12 0 -20 10 -18 22 Z" fill="#1f2a5c"/>
+<path d="M176 392 C172 408 162 420 148 426" stroke="#1f2a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M148 426 c-14 -2 -24 6 -26 14 c12 2 22 -4 26 -14 Z" fill="#1f2a5c"/>
+<g transform="translate(230 206) scale(3)"><g class="gato">
+  <path d="M18 42 C36 46 46 34 40 23 C37 17 30 19 32 25" fill="none" stroke="#1f2a5c" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M-12 -8 C-22 6 -25 28 -22 48 H22 C25 28 22 6 12 -8 Z" fill="#1f2a5c"/>
+  <path d="M-15 19 C-29 21 -31 40 -24 46.5 H-10 C-8 36 -9 25 -15 19 Z M15 19 C29 21 31 40 24 46.5 H10 C8 36 9 25 15 19 Z" fill="#1f2a5c" stroke="#f4a582" stroke-opacity=".35" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M-24 29 q3 3 6 0 M-25 37 q3 3 6 0 M18 29 q3 3 6 0 M19 37 q3 3 6 0" stroke="#f4a582" stroke-opacity=".45" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <path d="M-6 8 q2 3 4 0 M2 8 q2 3 4 0 M-2 14 q2 3 4 0 M-6 20 q2 3 4 0 M2 20 q2 3 4 0" stroke="#f4a582" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M0 30 V45" stroke="#f4a582" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M-7 42.5 v3.5 M-4 42.5 v3.5 M4 42.5 v3.5 M7 42.5 v3.5" stroke="#f4a582" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M-20 -42 Q-20.4 -45 -17.5 -43.5 L-7 -35.5 Q0 -37.5 7 -35.5 L17.5 -43.5 Q20.4 -45 20 -42 L22 -20 C23 -6 12 1 0 1 C-12 1 -23 -6 -22 -20 Z" fill="#1f2a5c"/>
+  <path d="M-16.5 -38 L-10.5 -33.5 L-17 -29 Z M16.5 -38 L10.5 -33.5 L17 -29 Z" fill="#f4a582" fill-opacity=".6"/>
+  <path d="M0 -28 C-6 -32 -19 -31 -19 -19 C-19 -7 -9 -2 0 -2 C9 -2 19 -7 19 -19 C19 -31 6 -32 0 -28 Z" fill="#33407e"/>
+  <path d="M0 -35 v4 M-4 -34 v2.5 M4 -34 v2.5" stroke="#f4a582" stroke-opacity=".55" stroke-width="1.4" stroke-linecap="round"/>
+  <circle cx="-9" cy="-19" r="6" fill="#f4a582"/><circle cx="9" cy="-19" r="6" fill="#f4a582"/>
+  <ellipse cx="-8.6" cy="-19" rx="2.2" ry="4.2" fill="#1f2a5c"/><ellipse cx="8.6" cy="-19" rx="2.2" ry="4.2" fill="#1f2a5c"/>
+  <path d="M-2.5 -13 H2.5 L0 -9.5 Z" fill="#f4a582"/>
+  <path d="M0 -9.5 V-8 M0 -8 q-2 2.5 -4.5 .5 M0 -8 q2 2.5 4.5 .5" stroke="#f4a582" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <path d="M-12 -10 L-27 -12 M-12 -7 L-26 -5 M12 -10 L27 -12 M12 -7 L26 -5" stroke="#f4a582" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>
+</g></g>
+</svg>
