@@ -55,6 +55,23 @@ class MigradorTest {
         assertEquals(0, rastro.borrados)
     }
 
+    @Test fun `al monitor borra el token, marca la 3 y deja el aviso`() {
+        val rastro = Rastro(clave = true)
+        val marca = Marca()
+        Migrador.migrar(rastro, marca, Migrador.VERSION_DEL_MONITOR)
+        assertEquals(1, rastro.borrados)
+        assertEquals(3, marca.version)
+        assertTrue(marca.avisarRevocar)
+    }
+
+    @Test fun `una marca de la 2 no impide el paso al monitor`() {
+        val rastro = Rastro(clave = true)
+        val marca = Marca(version = 2)
+        Migrador.migrar(rastro, marca, Migrador.VERSION_DEL_MONITOR)
+        assertEquals(1, rastro.borrados)
+        assertEquals(3, marca.version)
+    }
+
     @Test fun `el aviso de revocar se muestra una sola vez`() {
         val marca = Marca(version = 2, avisarRevocar = true)
         assertTrue(Migrador.tomarAvisoDeRevocar(marca))

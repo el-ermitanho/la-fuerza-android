@@ -51,9 +51,10 @@ El dato solo se refresca cuando usas Claude Code en ese PC. Por eso el widget di
 - `datos/`: cliente de la API de contenidos de GitHub y lector de `uso.json`.
 - `almacen/`: bóveda del token, repositorio de datos, última lectura y migración desde la 0.1.
 - `widget/`: velocímetro (ángulos, marcas, zonas, colores y textos puros con pruebas; el dibujo va en un Bitmap con Canvas). `trabajo/`, `ui/`: Android.
+- Módulo `logica/` (Kotlin puro, sin Android): cálculos del monitor del celular que reemplazará al velocímetro en la 0.3. La app todavía no lo usa.
 - `registro/`: registro común de los Arcanos («Enviar registro» desde el ícono o desde El Mazo); la parte pura (líneas, secretos, texto para enviar) en `FormatoDeRegistro`, con pruebas.
 
-Compila con Android Studio (AGP 9.5, compileSdk 37.1, minSdk 26). Pruebas: `./gradlew testDebugUnitTest`.
+Compila con Android Studio (AGP 9.5, compileSdk 37.1, minSdk 26). Pruebas: `./gradlew :logica:test testDebugUnitTest`. Mutación de `logica/` con [PIT](https://pitest.org) (el CI exige 90 %): `./gradlew :logica:pitest`.
 
 ## Descargar
 

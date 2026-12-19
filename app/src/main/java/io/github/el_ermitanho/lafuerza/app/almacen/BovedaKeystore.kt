@@ -173,7 +173,7 @@ class BovedaKeystore private constructor(
         private const val CAMPO_CIFRADO = "cifrado"
 
         /** El token de GitHub de solo lectura (0.2 en adelante). */
-        fun delToken(context: Context): BovedaDeClave =
+        fun delToken(context: Context): BovedaKeystore =
             BovedaKeystore(context, "boveda_github", "lafuerza.token_github.v1")
 
         /** La clave de administrador de Anthropic de la 0.1: solo para borrarla al migrar. */

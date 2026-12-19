@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "LaFuerza"
-include(":app")
+include(":app", ":logica")
