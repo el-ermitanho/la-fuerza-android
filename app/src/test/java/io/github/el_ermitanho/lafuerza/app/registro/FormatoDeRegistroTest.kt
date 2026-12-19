@@ -164,4 +164,7 @@ class RegistroTest {
         val e = RuntimeException("x")
         assertTrue(Registro.dondeFallo(e)!!.contains("RegistroTest.kt"))
     }
+
+    @Test fun `tapa los codigos de emparejamiento`() =
+        org.junit.Assert.assertEquals("codigo ***", FormatoDeRegistro.ocultarSecretos("codigo LF1.eyJuIjoiUEMi-_x"))
 }

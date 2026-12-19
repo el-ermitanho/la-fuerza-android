@@ -23,12 +23,12 @@ object FormatoDeRegistro {
     /**
      * Valores que parecen secretos aunque la clave no lo diga (auditoría del 3 dic 2026): PAT de Azure
      * (52 caracteres base32 o 84 alfanuméricos), encabezados Basic/Bearer, llaves de Google (AIza…),
-     * claves de Anthropic (sk-ant-…) y tokens de GitHub (github_pat_…, ghp_/gho_/ghs_/ghu_/ghr_…).
+     * códigos de emparejamiento (LF1.…), claves de Anthropic (sk-ant-…) y tokens de GitHub (github_pat_…, ghp_/gho_/ghs_/ghu_/ghr_…).
      * Los que tienen prefijo propio se tapan estén donde estén (sin `\b`): `x_github_pat_…` también.
      */
     private val valoresSecretos = Regex(
         "\\b[a-z2-7]{52}\\b|\\b[A-Za-z0-9]{84}\\b|(?i:\\b(?:basic|bearer)\\s+)[A-Za-z0-9+/=._~-]{16,}" +
-            "|AIza[0-9A-Za-z_-]{20,}|sk-ant-[0-9A-Za-z_-]{8,}|github_pat_[0-9A-Za-z_]{20,}|gh[pousr]_[0-9A-Za-z]{20,}",
+            "|AIza[0-9A-Za-z_-]{20,}|LF1\\.[0-9A-Za-z_-]{8,}|sk-ant-[0-9A-Za-z_-]{8,}|github_pat_[0-9A-Za-z_]{20,}|gh[pousr]_[0-9A-Za-z]{20,}",
     )
 
     /** Reemplaza por *** lo que parezca un token dentro de un texto. */

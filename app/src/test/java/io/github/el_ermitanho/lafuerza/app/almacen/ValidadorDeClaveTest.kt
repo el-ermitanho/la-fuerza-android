@@ -24,8 +24,8 @@ class ValidadorDeClaveTest {
         assertNull(ValidadorDeClave.limpiar("clave\u007F"))
     }
 
-    @Test fun elLargoMaximoSon512() {
-        assertEquals(512, ValidadorDeClave.limpiar("a".repeat(512))?.length)
-        assertNull(ValidadorDeClave.limpiar("a".repeat(513)))
+    @Test fun elLargoMaximoSon8192() {
+        assertEquals(8192, ValidadorDeClave.limpiar("a".repeat(8192))?.length)
+        assertNull(ValidadorDeClave.limpiar("a".repeat(8193)))
     }
 }

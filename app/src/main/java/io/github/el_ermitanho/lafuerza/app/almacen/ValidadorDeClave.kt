@@ -1,8 +1,9 @@
 package io.github.el_ermitanho.lafuerza.app.almacen
 
-/** Reglas de frontera para la clave de la API. Nunca registra ni devuelve la clave en mensajes. */
+/** Reglas de frontera para lo que se cifra. Nunca registra ni devuelve el secreto en mensajes. */
 object ValidadorDeClave {
-    const val LARGO_MAXIMO = 512
+    /** Caben de sobra los 10 PC que se pueden emparejar. */
+    const val LARGO_MAXIMO = 8_192
 
     /**
      * La clave sin espacios en los bordes, o null si está vacía, es demasiado larga o trae caracteres

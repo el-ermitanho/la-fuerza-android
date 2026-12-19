@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Velocímetro: 2×2 por defecto, redimensionable; en el tamaño mínimo (70 dp) queda solo el medidor con el número.
-     Por debajo de 70 dp el número y su segunda línea tapaban la aguja (revisión de la 0.2). -->
+<!-- 4×2 por defecto (horizontal), de 1×1 a toda la pantalla. En los pequeños se ve un solo dato, que se elige al ponerlo.
+     Sin updatePeriodMillis: el ritmo lo lleva Refresco con alarmas que no despiertan el celular. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="io.github.el_ermitanho.lafuerza.app.ui.ConfigurarWidgetActivity"
     android:description="@string/widget_descripcion"
-    android:initialLayout="@layout/glance_default_loading_layout"
-    android:minWidth="110dp"
+    android:initialLayout="@layout/widget"
+    android:minWidth="250dp"
     android:minHeight="110dp"
-    android:minResizeWidth="70dp"
-    android:minResizeHeight="70dp"
-    android:targetCellWidth="2"
-    android:targetCellHeight="2"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

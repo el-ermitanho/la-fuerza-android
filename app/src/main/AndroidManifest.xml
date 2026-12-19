@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Único permiso: leer uso.json con la API de GitHub (solo GET y solo HTTPS a api.github.com; ver seguridad_red.xml y TransporteHttps). -->
+    <!-- Para hablar con el PC. Android no distingue la red de la casa de internet, pero la app solo acepta direcciones
+         privadas (CodigoDeEmparejamiento) y solo el certificado del PC emparejado (CertificadoFijado). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Solo para escanear el código. Se pide al tocar «Escanear», y también se puede pegar como texto. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="false"
@@ -28,6 +32,29 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/atajos_registro" />
         </activity>
+
+        <!-- El PC a toda la pantalla, para verlo desde lejos. -->
+        <activity
+            android:name=".ui.PantallaCompletaActivity"
+            android:exported="false" />
+
+        <!-- La abre el lanzador al poner un widget. Solo atiende widgets de esta app. -->
+        <activity
+            android:name=".ui.ConfigurarWidgetActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Borra los secretos de la versión anterior apenas se actualiza la app. -->
+        <receiver
+            android:name=".almacen.AlActualizar"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- El widget. Exportado porque el lanzador de Android le envía las actualizaciones. -->
         <receiver

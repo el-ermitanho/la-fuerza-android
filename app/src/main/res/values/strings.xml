@@ -2,43 +2,53 @@
 <resources>
     <string name="app_name">La Fuerza</string>
 
-    <!-- Widget (los textos del widget viven en TextosDelWidget.kt) -->
-    <string name="widget_descripcion">Velocímetro del porcentaje semanal usado de tu suscripción de Claude, con la marca del tiempo de la semana.</string>
+    <!-- Widget (los textos del widget viven en ModeloDelWidget.kt y DibujoDelWidget.kt) -->
+    <string name="widget_descripcion">CPU, RAM y red de tu PC en vivo, con la gráfica del último minuto.</string>
 
-    <!-- Pantalla de ajustes -->
-    <string name="ayuda_titulo">Cómo conectarla</string>
-    <string name="ayuda_texto">El script de la línea de estado de Claude Code en tu PC publica uso.json en un repositorio PRIVADO de GitHub (por defecto la-fuerza-datos). Aquí va un token distinto al del PC, solo de lectura: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token; en «Repository access» elige «Only select repositories» y solo ese repositorio; en «Permissions» → «Contents»: «Read-only». Nada más. Los tokens clásicos (ghp_…) no se aceptan: alcanzan a todos tus repositorios. «Probar» también comprueba que el repositorio no sea público.</string>
-    <string name="seccion_repositorio">Repositorio de datos</string>
-    <string name="campo_dueno">Dueño (usuario u organización de GitHub)</string>
-    <string name="campo_repo">Repositorio</string>
-    <string name="campo_rama">Rama</string>
-    <string name="campo_ruta">Ruta del archivo</string>
-    <string name="boton_guardar_repositorio">Guardar repositorio</string>
+    <!-- Pantalla principal -->
+    <string name="ayuda_texto">Para ver tu PC aquí:\n1. En el PC, ejecuta pc\\Instalar.ps1 (está en el repositorio de La Fuerza).\n2. Escanea el código que aparece en el PC.\n3. Agrega el widget.\nEl celular y el PC tienen que estar en la misma red: el mismo wifi, o unidos por el cable USB con la conexión compartida.</string>
+    <string name="boton_escanear">Escanear código</string>
+    <string name="escaner_instruccion">Apunta al código que muestra el PC</string>
+    <string name="campo_codigo">O pega aquí el código como texto</string>
+    <string name="boton_emparejar">Emparejar</string>
+    <string name="boton_buscar">Comprobar</string>
+    <string name="boton_quitar">Quitar</string>
+    <string name="boton_agregar_widget">Agregar widget</string>
 
-    <string name="seccion_token">Token de GitHub (solo lectura)</string>
-    <string name="campo_token">Token (github_pat_…)</string>
-    <string name="token_guardado">Token guardado ✓ (no se vuelve a mostrar)</string>
-    <string name="boton_guardar_token">Guardar token</string>
-    <string name="boton_borrar_token">Borrar token</string>
+    <string name="boton_cambiar_widget">Cambiar el widget %1$d</string>
+    <string name="boton_pantalla_completa">Pantalla completa</string>
+    <string name="boton_girar">Girar</string>
+    <string name="boton_otro_pc">Otro PC</string>
+    <string name="boton_cerrar">Cerrar</string>
 
-    <string name="boton_probar">Probar</string>
-    <string name="probando">Probando…</string>
-    <string name="boton_actualizar_ahora">Actualizar el widget</string>
-    <string name="seccion_ultima">Última lectura</string>
+    <string name="estado_buscando">Buscando…</string>
+    <string name="estado_en_linea">En línea</string>
+    <string name="estado_sin_conexion">Sin conexión. Comprueba que el PC esté encendido, con la sesión iniciada y en la misma red.</string>
+    <string name="estado_clave_rechazada">Este código ya no vale: el PC se emparejó otra vez. En el PC ejecuta Instalar.ps1 -Emparejar y escanea el nuevo.</string>
 
-    <string name="mensaje_token_guardado">Token guardado.</string>
-    <string name="mensaje_token_borrado">Token borrado.</string>
-    <string name="mensaje_token_vacio">Escribe el token.</string>
-    <string name="mensaje_token_prefijo">El token debe empezar por github_pat_ (fine-grained).</string>
-    <string name="mensaje_token_clasico">Ese es un token clásico (ghp_…): alcanza a todos tus repositorios. Crea uno fine-grained (github_pat_…) de solo lectura y solo para el repositorio de datos.</string>
-    <string name="mensaje_token_caracteres">El token solo lleva letras, números y «_», sin espacios.</string>
-    <string name="mensaje_token_largo">El largo del token no es el de un token de GitHub.</string>
-    <string name="mensaje_token_no_guardado">No se pudo guardar el token en este teléfono.</string>
-    <string name="mensaje_repositorio_guardado">Repositorio guardado.</string>
-    <string name="mensaje_dueno_invalido">Dueño no válido: letras, números y guiones (sin guion al inicio, hasta 39).</string>
-    <string name="mensaje_repo_invalido">Repositorio no válido: letras, números, «.», «_» y «-» (no puede ser «.» ni «..»).</string>
-    <string name="mensaje_rama_invalida">Rama no válida: sin espacios, sin «..» y sin «/» al inicio o al final.</string>
-    <string name="mensaje_ruta_invalida">Ruta no válida: sin «/» al inicio, sin «..» y sin espacios.</string>
-    <string name="aviso_revocar_clave_vieja">Revoca la clave de administrador que usaba la versión anterior: Console → Settings → Admin keys. Esta versión ya la borró del teléfono, pero sigue valiendo en Anthropic.</string>
-    <string name="mensaje_prueba_sin_token">Guarda o escribe un token para probar.</string>
+    <string name="mensaje_emparejado">PC emparejado.</string>
+    <string name="mensaje_codigo_invalido">Ese no es un código de La Fuerza.</string>
+    <string name="mensaje_no_caben_mas">Ya tienes 10 PC. Quita uno para agregar otro.</string>
+    <string name="mensaje_almacen_ocupado">El almacén seguro del celular no respondió. Vuelve a intentarlo.</string>
+    <string name="mensaje_quitado">PC quitado.</string>
+    <string name="mensaje_widget_a_mano">Tu pantalla de inicio no deja agregarlo desde aquí. Mantén presionado un espacio vacío, toca «Widgets» y busca La Fuerza.</string>
+
+    <string name="aviso_revocar_clave_vieja">Revoca la clave de administrador que usaba la versión 0.1: Console → Settings → Admin keys. La app ya la borró del teléfono, pero sigue valiendo en Anthropic.</string>
+    <string name="aviso_revocar_token">Esta versión ya no usa GitHub y borró su token del teléfono. Revoca los dos tokens de la versión anterior, el del celular y el del PC: GitHub → Settings → Developer settings → Fine-grained tokens.</string>
+
+    <!-- Al poner un widget -->
+    <string name="configurar_pc">PC que muestra</string>
+    <string name="configurar_sin_pc">Todavía no hay ninguno. Puedes poner el widget y emparejar el PC después.</string>
+    <string name="configurar_distribucion">Distribución</string>
+    <string name="distribucion_automatica">Automática: horizontal si el widget es más ancho que alto</string>
+    <string name="distribucion_horizontal">Horizontal</string>
+    <string name="distribucion_vertical">Vertical</string>
+    <string name="configurar_dato">Dato cuando el widget es pequeño</string>
+    <string name="dato_cpu">CPU</string>
+    <string name="dato_ram">RAM</string>
+    <string name="dato_red">Red</string>
+    <string name="boton_listo">Listo</string>
+
+    <string name="acerca_titulo">Acerca de</string>
+    <string name="acerca_texto">Los datos del PC los entrega Glances (LGPL-3.0), que corre en el PC.\nIdea del widget: RTMON, © 2025 n1th1n (MIT).\nEscáner: ZXing Android Embedded (Apache-2.0).</string>
 </resources>
