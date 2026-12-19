@@ -1,308 +1,143 @@
-﻿# Instalar.ps1 — asistente de La Fuerza para PC (Windows PowerShell 5.1; si lo abres con PowerShell 7
-# se relanza solo con powershell.exe 5.1, porque pwsh 7.0–7.4 convierte las fechas ISO de settings.json).
-#
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .\pc\Instalar.ps1
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .\pc\Instalar.ps1 -Desinstalar
-#
-# Instalar: pide repo de datos y token, guarda el token cifrado con DPAPI (solo tu usuario de
-# Windows puede descifrarlo), copia los scripts a %LOCALAPPDATA%\LaFuerza, agrega "statusLine"
-# a ~/.claude/settings.json (con copia de seguridad) y prueba la conexión con GitHub.
-# Desinstalar: quita nuestra statusLine y, tras confirmar, borra las carpetas LaFuerza.
-
-param([switch]$Desinstalar)
-
+﻿<#
+.SYNOPSIS
+  Permite ver este PC (CPU, RAM y red) desde La Fuerza en el celular.
+.DESCRIPTION
+  Sin opciones: instala Glances en su propia carpeta, lo deja arrancando con Windows y muestra el código para emparejar.
+  -Emparejar    Código nuevo: otro celular, o cambió la dirección del PC. El código anterior deja de valer.
+  -Desinstalar  Quita todo lo anterior.
+  Solo pide permiso de administrador para la regla del firewall.
+#>
+[CmdletBinding(DefaultParameterSetName = 'Instalar')]
+param(
+    [Parameter(ParameterSetName = 'Emparejar', Mandatory = $true)][switch]$Emparejar,
+    [Parameter(ParameterSetName = 'Desinstalar', Mandatory = $true)][switch]$Desinstalar,
+    # Para pruebas: otra carpeta, y no tocar el firewall ni el arranque de Windows, ni mostrar el código.
+    [string]$Carpeta = (Join-Path $env:LOCALAPPDATA 'LaFuerzaPC'),
+    [switch]$SinSistema
+)
+Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'LaFuerza.psm1') -Force
 
-# PowerShell 7 (Core) reescribe settings.json peor (fechas ISO → otro formato). En Windows se relanza con
-# Windows PowerShell 5.1; si no se puede, se avisa (la verificación de ida y vuelta impide escribir si algo cambiaría).
-if ($PSVersionTable.PSEdition -eq 'Core') {
-    $ps51 = Get-RutaWindowsPowerShell
-    $esWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
-    if ($esWindows -and (Test-Path -LiteralPath $ps51 -PathType Leaf) -and -not $env:LAFUERZA_SIN_RELANZAR) {
-        Write-Host 'Estás en PowerShell 7; continúo con Windows PowerShell 5.1 (recomendado para editar settings.json).' -ForegroundColor Yellow
-        $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
-        if ($Desinstalar) { $argumentos += '-Desinstalar' }
-        $env:LAFUERZA_SIN_RELANZAR = '1'
-        try { & $ps51 @argumentos }
-        finally { Remove-Item -Path Env:LAFUERZA_SIN_RELANZAR -ErrorAction SilentlyContinue }
-        exit $LASTEXITCODE
+$Puerto = 61208
+$Regla = 'La Fuerza (ver este PC desde el celular)'
+$Python = Join-Path $Carpeta 'entorno\Scripts\python.exe'
+$PythonSinVentana = Join-Path $Carpeta 'entorno\Scripts\pythonw.exe'
+$Preparador = Join-Path $Carpeta 'preparar.py'
+$Configuracion = Join-Path $Carpeta 'glances.conf'
+$Acceso = Join-Path ([Environment]::GetFolderPath('Startup')) 'La Fuerza PC.lnk'
+$Servidor = Join-Path $Carpeta 'servir.py'
+$Argumentos = '"{0}"' -f $Servidor
+
+# Ejecuta un programa y se detiene si falla (PowerShell 5.1 no lo hace solo).
+function Invoke-Programa {
+    param([string]$Programa, [string[]]$Lista)
+    & $Programa @Lista
+    if ($LASTEXITCODE -ne 0) { throw "Falló: $Programa $($Lista -join ' ')" }
+}
+
+# Un Python de 64 bits de la 3.11 a la 3.14 (las que tienen paquetes con suma fijada).
+function Find-Python {
+    foreach ($version in '3.13', '3.14', '3.12', '3.11') {
+        if (-not (Get-Command py -ErrorAction SilentlyContinue)) { break }
+        $ruta = & py "-$version" -c 'import sys; print(sys.executable if sys.maxsize > 2**32 else \"\")' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $ruta) { return $ruta }
     }
-    Write-Warning ('Estás en PowerShell 7. Se recomienda Windows PowerShell 5.1 (powershell.exe): si settings.json tiene ' +
-        'fechas o números enormes, el instalador no lo tocará y tendrás que agregar la statusLine a mano.')
+    throw 'Falta Python 3.11 o superior de 64 bits. Instálalo desde https://www.python.org/downloads/ y vuelve a ejecutar esto.'
 }
 
-$script:ArchivosPrograma = @('LaFuerza.psm1', 'LineaDeEstado.ps1', 'Publicar.ps1', 'Instalar.ps1')
-
-#region Diálogo
-
-function Read-Valor {
-    param([string]$Pregunta, [string]$PorDefecto = '')
-    $sufijo = ''
-    if ($PorDefecto) { $sufijo = " [$PorDefecto]" }
-    $respuesta = (Read-Host ($Pregunta + $sufijo)).Trim()
-    if ($respuesta.Length -eq 0) { return $PorDefecto }
-    return $respuesta
+# Solo los procesos de ESTA instalación: los que tienen nuestro servir.py en su línea de comandos.
+function Stop-Servidor {
+    Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Servidor) } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
-function Read-SiNo {
-    param([string]$Pregunta, [bool]$PorDefecto = $false)
-    $opciones = '(s/N)'
-    if ($PorDefecto) { $opciones = '(S/n)' }
-    $respuesta = (Read-Host "$Pregunta $opciones").Trim().ToLowerInvariant()
-    if ($respuesta.Length -eq 0) { return $PorDefecto }
-    return ($respuesta -eq 's' -or $respuesta -eq 'si' -or $respuesta -eq 'sí')
+function Start-Servidor {
+    Stop-Servidor
+    Start-Process -FilePath $PythonSinVentana -ArgumentList $Argumentos -WorkingDirectory $Carpeta
 }
 
-$script:AyudaNombres = @{
-    Dueno = 'Valor no válido: solo letras, números y guiones (sin guion al principio ni al final), hasta 39.'
-    Repo  = 'Valor no válido: letras, números, punto, guion y guion bajo (no "." ni ".."), hasta 100.'
-    Rama  = 'Valor no válido: letras, números, punto, guion, guion bajo y "/" entre partes (sin "..").'
-    Ruta  = 'Valor no válido: partes separadas por "/", sin "..", "\", "?", "#" ni "%", hasta 255.'
-}
-
-function Read-NombreValidado {
-    param([string]$Pregunta, [string]$PorDefecto, [ValidateSet('Dueno', 'Repo', 'Rama', 'Ruta')][string]$Tipo)
-    while ($true) {
-        $valor = Read-Valor $Pregunta $PorDefecto
-        $valido = $false
-        if ($Tipo -eq 'Ruta') { $valido = Test-RutaArchivoRepo $valor }
-        else { $valido = Test-NombreGitHub $valor -Tipo $Tipo }
-        if ($valido) { return $valor }
-        Write-Host ('  ' + $script:AyudaNombres[$Tipo]) -ForegroundColor Yellow
+# Cambia el firewall con permiso de administrador. El puerto solo se abre para la red local (wifi, cable o USB).
+function Set-Firewall {
+    param([switch]$Quitar)
+    $orden = "Get-NetFirewallRule -DisplayName '$Regla' -ErrorAction SilentlyContinue | Remove-NetFirewallRule"
+    if (-not $Quitar) {
+        $orden += "; New-NetFirewallRule -DisplayName '$Regla' -Direction Inbound -Action Allow -Protocol TCP " +
+            "-LocalPort $Puerto -RemoteAddress LocalSubnet -Profile Any -ErrorAction Stop | Out-Null"
     }
+    $codificada = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$ErrorActionPreference='Stop'; $orden"))
+    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $proceso = Start-Process $powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
+        -ArgumentList '-NoProfile', '-EncodedCommand', $codificada
+    if ($proceso.ExitCode -ne 0) { throw 'No se pudo cambiar el firewall.' }
 }
 
-# Todo lo que se imprime y viene de fuera (settings.json, errores) pasa por aquí: sin controles ni secretos.
-function Format-TextoSeguro {
-    param([AllowNull()][string]$Texto)
-    return (Hide-Secretos (Remove-CaracteresControl $Texto))
+function New-AccesoDeInicio {
+    $acceso = (New-Object -ComObject WScript.Shell).CreateShortcut($Acceso)
+    $acceso.TargetPath = $PythonSinVentana
+    $acceso.Arguments = $Argumentos
+    $acceso.WorkingDirectory = $Carpeta
+    $acceso.Description = 'La Fuerza: comparte CPU, RAM y red de este PC con tu celular'
+    $acceso.Save()
 }
 
-function Write-Paso { param([string]$Texto) Write-Host ''; Write-Host "== $Texto" -ForegroundColor Cyan }
-
-#endregion
-
-#region settings.json de Claude Code
-
-function Get-RutaConfiguracionClaude {
-    $carpeta = $env:CLAUDE_CONFIG_DIR
-    if (-not $carpeta) { $carpeta = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.claude' }
-    return (Join-Path $carpeta 'settings.json')
-}
-
-function Read-TextoConfiguracion {
-    param([string]$Ruta)
-    if (-not (Test-Path -LiteralPath $Ruta)) { return '' }
-    return [IO.File]::ReadAllText($Ruta, [Text.Encoding]::UTF8)
-}
-
-function Get-RespaldosConfiguracion {
-    param([string]$Ruta)
-    $carpeta = Split-Path -Parent $Ruta
-    $patron = (Split-Path -Leaf $Ruta) + '.respaldo-lafuerza-*'
-    return @(Get-ChildItem -LiteralPath $carpeta -Filter $patron -File -ErrorAction SilentlyContinue)
-}
-
-# Copia de seguridad antes de escribir. Solo se guardan las 5 más recientes (pueden contener claves de "env").
-function Backup-ConfiguracionClaude {
-    param([string]$Ruta)
-    if (-not (Test-Path -LiteralPath $Ruta)) { return $null }
-    $copia = '{0}.respaldo-lafuerza-{1}' -f $Ruta, (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
-    Copy-Item -LiteralPath $Ruta -Destination $copia
-    Write-Host "  Copia de seguridad: $copia"
-    $respaldos = Get-RespaldosConfiguracion $Ruta
-    foreach ($nombre in (Select-RespaldosSobrantes -Nombres @($respaldos | ForEach-Object { $_.Name }) -Conservar 5)) {
-        Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $Ruta) $nombre) -Force -ErrorAction SilentlyContinue
+function New-Emparejamiento {
+    if (-not (Test-Path -LiteralPath $Python)) { throw 'Primero instala: ejecuta Instalar.ps1 sin opciones.' }
+    Write-Host 'Escanea el código con La Fuerza. Cierra la ventana al terminar.' -ForegroundColor Cyan
+    # El servidor toma la clave nueva al reiniciarse, y tiene que estar listo antes de que escanees: por eso el
+    # preparador escribe la configuración, abre la ventana y aquí se reinicia mientras sigue abierta.
+    $antes = if (Test-Path -LiteralPath $Configuracion) { (Get-Item -LiteralPath $Configuracion).LastWriteTimeUtc } else { [datetime]::MinValue }
+    $ventana = Start-Process -FilePath $Python -ArgumentList ('"{0}" emparejar "{1}"' -f $Preparador, $Carpeta) -NoNewWindow -PassThru
+    $null = $ventana.Handle   # Sin esto PowerShell 5.1 pierde el código de salida.
+    while (-not $ventana.HasExited) {
+        if ((Test-Path -LiteralPath $Configuracion) -and (Get-Item -LiteralPath $Configuracion).LastWriteTimeUtc -gt $antes) { break }
+        Start-Sleep -Milliseconds 200
     }
-    return $copia
+    if ($ventana.HasExited -and $ventana.ExitCode -ne 0) { throw 'No se pudo crear el código.' }
+    Start-Servidor
+    $ventana.WaitForExit()
 }
 
-# Escribe el texto ya verificado (New-TextoConfiguracion) y lo relee del disco: si lo leído no es el
-# original con solo la statusLine cambiada, restaura la copia de seguridad (o borra el archivo nuevo).
-function Save-ConfiguracionClaude {
-    param([string]$Ruta, [string]$TextoOriginal, [string]$TextoNuevo, $Comando, [string]$Copia)
-    Write-ArchivoTextoAtomico $Ruta $TextoNuevo
-    $original = '{}'
-    if (-not [string]::IsNullOrWhiteSpace($TextoOriginal)) { $original = $TextoOriginal }
-    $releida = ConvertFrom-JsonSeguro (Read-TextoConfiguracion $Ruta)
-    if (-not (Test-CambioSoloLineaEstado -Antes (ConvertFrom-JsonSeguro $original) -Despues $releida -Comando $Comando)) {
-        if ($Copia) { Copy-Item -LiteralPath $Copia -Destination $Ruta -Force }
-        elseif ([string]::IsNullOrEmpty($TextoOriginal)) { Remove-Item -LiteralPath $Ruta -Force -ErrorAction SilentlyContinue }
-        throw 'settings.json no quedó como esperaba; lo dejé como estaba.'
-    }
-}
-
-function Install-LineaEstado {
-    param([string]$Comando)
-    $ruta = Get-RutaConfiguracionClaude
-    $original = Read-TextoConfiguracion $ruta
-    # Verifica la ida y vuelta ANTES de tocar nada (lanza si settings.json no es JSON o si cambiaría otra cosa).
-    $nuevo = New-TextoConfiguracion -TextoOriginal $original -Comando $Comando
-    $estado = Get-EstadoLineaEstado (ConvertFrom-JsonSeguro $original)
-    if ($estado -eq 'ajena') {
-        Write-Host '  Ya tienes otra statusLine:' -ForegroundColor Yellow
-        Write-Host ('    ' + (Format-TextoSeguro ([string](Get-Propiedad (ConvertFrom-JsonSeguro $original) @('statusLine', 'command')))))
-        if (-not (Read-SiNo '  ¿Reemplazarla por la de La Fuerza?' $false)) {
-            Write-Host '  No toqué settings.json. Puedes agregarla a mano:'
-            Write-Host "    `"statusLine`": { `"type`": `"command`", `"command`": $(ConvertTo-Json $Comando) }"
-            return
+function Install-Todo {
+    $base = Find-Python
+    New-Item -ItemType Directory -Force -Path $Carpeta | Out-Null
+    Stop-Servidor
+    # Si se ejecuta la copia ya instalada (reparar), los archivos ya están en su sitio.
+    if ($PSScriptRoot -ne $Carpeta) {
+        foreach ($archivo in 'Instalar.ps1', 'preparar.py', 'servir.py', 'requisitos.txt') {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot $archivo) -Destination $Carpeta -Force
         }
     }
-    $null = New-Item -ItemType Directory -Path (Split-Path -Parent $ruta) -Force
-    $copia = Backup-ConfiguracionClaude $ruta
-    Save-ConfiguracionClaude -Ruta $ruta -TextoOriginal $original -TextoNuevo $nuevo -Comando $Comando -Copia $copia
-    Write-Host "  statusLine configurada en $ruta" -ForegroundColor Green
+    Write-Host '1/3 Instalando Glances (unos 45 MB)...'
+    if (-not (Test-Path -LiteralPath $Python)) { Invoke-Programa $base @('-m', 'venv', (Join-Path $Carpeta 'entorno')) }
+    Invoke-Programa $Python @('-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '--no-deps', '--only-binary', ':all:',
+        '--require-hashes', '-r', (Join-Path $Carpeta 'requisitos.txt'))
+    Invoke-Programa $Python @($Preparador, 'certificado', $Carpeta)
+    if ($SinSistema) { Write-Host 'Listo (sin firewall, arranque ni código).'; return }
+    Write-Host '2/3 Abriendo el puerto solo para tu red local (Windows te pedirá permiso)...'
+    Set-Firewall
+    New-AccesoDeInicio
+    Write-Host '3/3 Emparejando...'
+    New-Emparejamiento
+    Write-Host 'Listo. Este PC se podrá ver desde el celular cada vez que inicies sesión.' -ForegroundColor Green
 }
 
-function Uninstall-LineaEstado {
-    $ruta = Get-RutaConfiguracionClaude
-    if (-not (Test-Path -LiteralPath $ruta)) { Write-Host '  No hay settings.json.'; return }
-    $original = Read-TextoConfiguracion $ruta
-    $estado = Get-EstadoLineaEstado (ConvertFrom-JsonSeguro $original)
-    if ($estado -ne 'propia') { Write-Host "  La statusLine no es de La Fuerza ($estado); no la toco."; return }
-    $nuevo = New-TextoConfiguracion -TextoOriginal $original -Comando $null
-    $copia = Backup-ConfiguracionClaude $ruta
-    Save-ConfiguracionClaude -Ruta $ruta -TextoOriginal $original -TextoNuevo $nuevo -Comando $null -Copia $copia
-    Write-Host '  statusLine de La Fuerza quitada.' -ForegroundColor Green
-}
-
-#endregion
-
-#region Token, ajustes y archivos
-
-# Solo tokens fine-grained (github_pat_…): un clásico (ghp_…) da acceso a todos tus repos.
-function Save-TokenCifrado {
-    param([string]$Ruta)
-    while ($true) {
-        $seguro = Read-Host 'Token fine-grained de GitHub (no se muestra)' -AsSecureString
-        $plano = ConvertFrom-SecureStringPlano $seguro
-        $problema = Test-FormatoTokenPc -Token $plano.Trim()
-        $plano = $null
-        if ($null -eq $problema) { break }
-        Write-Host ('  ' + $problema) -ForegroundColor Yellow
+function Uninstall-Todo {
+    Stop-Servidor
+    if (-not $SinSistema) {
+        if (Test-Path -LiteralPath $Acceso) { Remove-Item -LiteralPath $Acceso }
+        Set-Firewall -Quitar
     }
-    # DPAPI, alcance usuario actual: solo este usuario en este PC puede descifrarlo.
-    $cifrado = ConvertFrom-SecureString -SecureString $seguro
-    Write-ArchivoTextoAtomico $Ruta $cifrado
+    # Solo se borra si de verdad es nuestra carpeta.
+    if (Test-Path -LiteralPath $Preparador) {
+        Start-Sleep -Seconds 1
+        Remove-Item -LiteralPath $Carpeta -Recurse -Force
+    }
+    Write-Host 'La Fuerza se quitó de este PC. En el celular, toca «Quitar» en este PC.' -ForegroundColor Green
 }
 
-function Save-Ajustes {
-    param($Rutas, [string]$Dueno, [string]$Repo, [string]$Rama, [string]$Ruta)
-    $previos = Get-AjustesLaFuerza $Rutas
-    $ajustes = [pscustomobject][ordered]@{
-        dueno         = $Dueno
-        repo          = $Repo
-        rama          = $Rama
-        ruta          = $Ruta
-        colores       = $previos.Colores
-        latidoMinutos = [int]($previos.LatidoSegundos / 60)
-    }
-    Write-ArchivoTextoAtomico $Rutas.Ajustes ($ajustes | ConvertTo-Json)
-}
-
-function Copy-Programa {
-    param($Rutas)
-    $null = New-Item -ItemType Directory -Path $Rutas.Programa -Force
-    $origen = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\', '/')
-    $destino = [IO.Path]::GetFullPath($Rutas.Programa).TrimEnd('\', '/')
-    if ($origen -eq $destino) { Write-Host '  Ya se ejecuta desde la carpeta instalada; no copio.'; return }
-    foreach ($nombre in $script:ArchivosPrograma) {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $nombre) -Destination (Join-Path $Rutas.Programa $nombre) -Force
-    }
-    Write-Host "  Scripts copiados a $($Rutas.Programa)"
-}
-
-#endregion
-
-#region Prueba de conexión
-
-# M-1 y B-3: el repo debe ser privado, el token fine-grained (sin X-OAuth-Scopes) y con permiso de escritura.
-function Test-ConexionRepo {
-    param([string]$Dueno, [string]$Repo, [string]$Token)
-    try {
-        $consulta = Invoke-ConsultaRepo -Dueno $Dueno -Repo $Repo -Token $Token -AgenteUsuario 'LaFuerza-PC/0.2 (+instalador)'
-    }
-    catch {
-        Write-Host ('  No pude leer el repo: ' + (Format-TextoSeguro $_.Exception.Message)) -ForegroundColor Red
-        Write-Host '  Revisa dueño/repo y que el token tenga acceso a ese repo (Contents: Read and write).'
-        return $false
-    }
-    $veredicto = Test-PermisosRepo -Repo $consulta.Repo -Cabeceras $consulta.Cabeceras
-    foreach ($aviso in @($veredicto.Avisos)) { Write-Host ('  Aviso: ' + $aviso) -ForegroundColor Yellow }
-    if (@($veredicto.Errores).Count -gt 0) {
-        foreach ($error1 in @($veredicto.Errores)) { Write-Host ('  ' + $error1) -ForegroundColor Red }
-        return $false
-    }
-    Write-Host '  Conexión correcta: repo privado, token fine-grained con permiso de escritura.' -ForegroundColor Green
-    return $true
-}
-
-#endregion
-
-#region Flujos principales
-
-function Install-LaFuerza {
-    $rutas = Get-RutasLaFuerza
-    Write-Host 'La Fuerza para PC: publica tu % semanal de Claude (desde la línea de estado de Claude Code).'
-
-    Write-Paso 'Repositorio PRIVADO de datos'
-    $dueno = Read-NombreValidado 'Dueño (usuario u organización de GitHub)' '' -Tipo Dueno
-    $repo = Read-NombreValidado 'Repo' 'la-fuerza-datos' -Tipo Repo
-    $rama = Read-NombreValidado 'Rama' 'main' -Tipo Rama
-    $ruta = Read-NombreValidado 'Ruta del archivo' 'uso.json' -Tipo Ruta
-
-    Write-Paso 'Token (fine-grained, solo ese repo, Contents: Read and write)'
-    $null = New-Item -ItemType Directory -Path $rutas.Datos -Force
-    $pedirToken = $true
-    if (Test-Path -LiteralPath $rutas.Token) { $pedirToken = Read-SiNo 'Ya hay un token guardado. ¿Reemplazarlo?' $false }
-    if ($pedirToken) { Save-TokenCifrado $rutas.Token }
-    Write-Host "  Token cifrado (DPAPI) en $($rutas.Token)"
-    Save-Ajustes -Rutas $rutas -Dueno $dueno -Repo $repo -Rama $rama -Ruta $ruta
-
-    Write-Paso 'Prueba de conexión'
-    $token = Read-TokenCifrado $rutas.Token
-    $seguir = Test-ConexionRepo -Dueno $dueno -Repo $repo -Token $token
-    $token = $null
-    if (-not $seguir) { Write-Host 'Instalación detenida. Corrige y vuelve a ejecutar.'; return }
-
-    Write-Paso 'Archivos y Claude Code'
-    Copy-Programa $rutas
-    try { $comando = New-ComandoLineaEstado -RutaScript (Join-Path $rutas.Programa 'LineaDeEstado.ps1') }
-    catch { Write-Host ('  ' + (Format-TextoSeguro $_.Exception.Message)) -ForegroundColor Red; return }
-    Install-LineaEstado -Comando $comando
-
-    Write-Paso 'Listo'
-    Write-Host 'Abre Claude Code y envía un mensaje: la ventana semanal aparece tras la primera respuesta.'
-    Write-Host "Registro de publicaciones: $($rutas.Registro)"
-}
-
-function Uninstall-LaFuerza {
-    $rutas = Get-RutasLaFuerza
-    Write-Paso 'Claude Code'
-    Uninstall-LineaEstado
-    $respaldos = Get-RespaldosConfiguracion (Get-RutaConfiguracionClaude)
-    if ($respaldos.Count -gt 0 -and
-        (Read-SiNo "¿Borrar las $($respaldos.Count) copias de seguridad de settings.json (pueden contener claves de `"env`")?" $false)) {
-        $respaldos | Remove-Item -Force
-        Write-Host '  Copias borradas.' -ForegroundColor Green
-    }
-    Write-Paso 'Archivos'
-    if (Read-SiNo "¿Borrar $($rutas.Datos) (token cifrado, ajustes, registro) y $($rutas.Programa)?" $false) {
-        foreach ($carpeta in @($rutas.Datos, $rutas.Programa)) {
-            if (Test-Path -LiteralPath $carpeta) { Remove-Item -LiteralPath $carpeta -Recurse -Force }
-        }
-        Write-Host '  Carpetas borradas.' -ForegroundColor Green
-    }
-    Write-Host 'Recuerda revocar el token en GitHub (Settings > Developer settings > Fine-grained tokens).'
-}
-
-#endregion
-
-try {
-    if ($Desinstalar) { Uninstall-LaFuerza } else { Install-LaFuerza }
-}
-catch {
-    Write-Host ('ERROR: ' + (Format-TextoSeguro $_.Exception.Message)) -ForegroundColor Red
-    exit 1
+switch ($PSCmdlet.ParameterSetName) {
+    'Emparejar' { New-Emparejamiento }
+    'Desinstalar' { Uninstall-Todo }
+    default { Install-Todo }
 }
