@@ -4,7 +4,7 @@ package io.github.el_ermitanho.lafuerza.monitor
 data class Punto(val x: Float, val y: Float)
 
 object Grafica {
-    /** Con un hueco mayor (pantalla apagada) unir los puntos inventaría datos. */
+    /** Con un hueco mayor (pantalla apagada o PC sin responder) unir los puntos inventaría datos. */
     private const val HUECO_MAXIMO_MS = 15_000L
 
     /**
@@ -27,5 +27,5 @@ object Grafica {
         return tramos
     }
 
-    private fun x(enMs: Long, ahoraMs: Long): Float = 1f - (ahoraMs - enMs).toFloat() / Monitor.VENTANA_MS
+    private fun x(enMs: Long, ahoraMs: Long): Float = 1f - (ahoraMs - enMs).toFloat() / Historia.VENTANA_MS
 }

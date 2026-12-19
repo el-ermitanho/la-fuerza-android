@@ -5,9 +5,6 @@ import android.content.Context
 /**
  * De la 0.2 (velocímetro) a la 0.3 (monitor): borra el token de GitHub de su bóveda, su llave del Keystore y las
  * preferencias del velocímetro. Idempotente, y no depende de que la de la 0.1 ([Migracion]) haya terminado.
- *
- * TODAVÍA NO LA LLAMA NADIE: cada fusión a main llega al celular por OTA y, sin el token, el velocímetro dejaría
- * de funcionar. Se conecta en el mismo cambio que lo reemplaza por el monitor.
  */
 object MigracionAlMonitor {
     private const val PREFERENCIAS = "migracion_monitor"

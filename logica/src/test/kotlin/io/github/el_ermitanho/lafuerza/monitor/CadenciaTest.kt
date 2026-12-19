@@ -16,5 +16,10 @@ class CadenciaTest {
     @Test fun `con la pantalla apagada no mide pero no rompe la cadena`() =
         assertEquals(Paso.SOLO_SEGUIR, Cadencia.decidir(hayWidgets = true, pantallaEncendida = false))
 
-    @Test fun `el siguiente paso es 5 s despues`() = assertEquals(12_000L, Cadencia.siguiente(7_000))
+    @Test fun `el siguiente paso es 5 s despues`() = assertEquals(12_000L, Cadencia.siguiente(7_000, fallosSeguidos = 0))
+
+    @Test fun `si el PC no responde varias veces se insiste menos`() {
+        assertEquals(5_000L, Cadencia.siguiente(0, fallosSeguidos = 2))
+        assertEquals(30_000L, Cadencia.siguiente(0, fallosSeguidos = 3))
+    }
 }

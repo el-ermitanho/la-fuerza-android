@@ -19,4 +19,10 @@ object Formatos {
         if (kb < KB) return "$kb KB/s"
         return String.format(idioma, "%.1f MB/s", bytesPorSegundo / MB)
     }
+
+    /** El número y su unidad por separado, para dibujar el número más grande. Sin unidad si no se pudo medir. */
+    fun partes(texto: String): Pair<String, String> {
+        val corte = texto.indexOfFirst { it == '%' || it == ' ' }
+        return if (corte < 0) texto to "" else texto.take(corte) to texto.drop(corte).trim()
+    }
 }

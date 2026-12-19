@@ -34,5 +34,11 @@ class FormatosTest {
         assertEquals("1,0 MB/s", red(1_048_500f))
     }
 
+    @Test fun `separa el numero de la unidad`() {
+        assertEquals("42" to "%", Formatos.partes("42%"))
+        assertEquals("2,5" to "MB/s", Formatos.partes("2,5 MB/s"))
+        assertEquals("--" to "", Formatos.partes("--"))
+    }
+
     @Test fun `el decimal sigue el idioma`() = assertEquals("2.5 MB/s", Formatos.velocidad(2.5f * 1_048_576f, Locale.US))
 }

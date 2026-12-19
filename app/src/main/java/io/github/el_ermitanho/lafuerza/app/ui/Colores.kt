@@ -9,5 +9,3 @@ val Durazno = Color(Paleta.DURAZNO)
 /** Durazno apagado, para fondos tenues sobre azul noche. */
 val DuraznoTenue = Color(Paleta.DURAZNO_TENUE)
 
-/** Fondo claro del widget. */
-val Crema = Color(Paleta.CREMA)

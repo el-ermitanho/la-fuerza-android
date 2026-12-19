@@ -5,8 +5,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GraficaTest {
-    private fun lectura(enMs: Long, cpu: Int?) = Lectura(enMs, cpu, null, null, null)
-    private fun cpu(vararg lecturas: Lectura) = Grafica.tramos(lecturas.toList(), escala = 100f) { it.cpu?.toFloat() }
+    private fun lectura(enMs: Long, cpu: Int?) = Lectura(enMs, Medida(cpu, null, null, null))
+    private fun cpu(vararg lecturas: Lectura) = Grafica.tramos(lecturas.toList(), escala = 100f) { it.medida.cpu?.toFloat() }
 
     @Test fun `sin lecturas no hay tramos`() = assertEquals(emptyList<List<Punto>>(), cpu())
 

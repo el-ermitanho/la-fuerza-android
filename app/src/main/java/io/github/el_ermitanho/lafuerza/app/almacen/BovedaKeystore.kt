@@ -15,7 +15,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Guarda un único secreto (desde la 0.2, el token de GitHub de solo lectura). */
+/** Guarda un único secreto (desde la 0.3, la lista de PC emparejados, que lleva sus claves). */
 interface BovedaDeClave {
     /**
      * El secreto, o null si no hay o no se pudo descifrar. Nunca lanza. Solo se borra si ya no se puede
@@ -172,8 +172,12 @@ class BovedaKeystore private constructor(
         private const val CAMPO_IV = "iv"
         private const val CAMPO_CIFRADO = "cifrado"
 
-        /** El token de GitHub de solo lectura (0.2 en adelante). */
-        fun delToken(context: Context): BovedaKeystore =
+        /** Los PC emparejados, con la clave de cada uno. */
+        fun deLosPcs(context: Context): BovedaDeClave =
+            BovedaKeystore(context, "boveda_pcs", "lafuerza.pcs.v1")
+
+        /** El token de GitHub de la 0.2: solo para borrarlo al migrar. */
+        internal fun delToken(context: Context): BovedaKeystore =
             BovedaKeystore(context, "boveda_github", "lafuerza.token_github.v1")
 
         /** La clave de administrador de Anthropic de la 0.1: solo para borrarla al migrar. */
