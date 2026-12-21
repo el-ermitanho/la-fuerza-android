@@ -23,7 +23,7 @@ internal object VistaDelWidget {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return RemoteViews(context.packageName, R.layout.widget).apply {
-            setImageViewBitmap(R.id.dibujo, DibujoDelWidget(densidad).enImagen(modelo, ancho, alto))
+            setImageViewBitmap(R.id.dibujo, DibujoDelWidget(densidad, context).enImagen(modelo, ancho, alto))
             setContentDescription(R.id.dibujo, modelo.descripcion(context.resources.configuration.locales[0]))
             setOnClickPendingIntent(R.id.dibujo, abrir)
         }

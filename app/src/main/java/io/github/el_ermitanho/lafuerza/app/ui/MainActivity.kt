@@ -42,6 +42,10 @@ import io.github.el_ermitanho.lafuerza.app.R
 import io.github.el_ermitanho.lafuerza.app.widget.FuerzaWidgetReceiver
 import io.github.el_ermitanho.lafuerza.app.widget.Refresco
 import io.github.el_ermitanho.lafuerza.monitor.Pc
+import io.github.el_ermitanho.arcanos.ui.ArcanosTema
+import io.github.el_ermitanho.arcanos.ui.arcanosFamiliasGoogle
+
+private val familias by lazy { arcanosFamiliasGoogle(R.array.arcanos_fuentes_certs) }
 
 class MainActivity : ComponentActivity() {
     private val modelo: PantallaViewModel by viewModels()
@@ -51,7 +55,7 @@ class MainActivity : ComponentActivity() {
         // Aquí se puede pegar un código con la clave de un PC: fuera de capturas y de la vista de recientes.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
-            LaFuerzaTema {
+            ArcanosTema(familias = familias) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Pantalla(modelo)
                 }
