@@ -1,5 +1,7 @@
 package io.github.el_ermitanho.lafuerza.app.widget
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -7,7 +9,8 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import io.github.el_ermitanho.lafuerza.app.almacen.Dato
-import io.github.el_ermitanho.lafuerza.app.ui.Paleta
+import io.github.el_ermitanho.lafuerza.app.R
+import io.github.el_ermitanho.lafuerza.app.ui.tema.Paleta
 import io.github.el_ermitanho.lafuerza.monitor.Disposicion
 import io.github.el_ermitanho.lafuerza.monitor.Formatos
 import io.github.el_ermitanho.lafuerza.monitor.Grafica
@@ -19,7 +22,18 @@ import java.util.Locale
  * Dibuja el PC para leerlo desde lejos: el número llena su panel, con una barra de nivel debajo y el último minuto
  * detrás. Lo usan el widget y la pantalla completa. Las medidas van en dp y en proporción al panel.
  */
-internal class DibujoDelWidget(private val densidad: Float) {
+internal class DibujoDelWidget(private val densidad: Float, context: Context) {
+    // Siempre con la paleta oscura de Arcanos UI: los paneles van en azul noche y las series
+    // (Paleta) son claras, así que el texto tiene que ser claro también en modo claro.
+    private val oscuro = enOscuro(context)
+
+    /** El fondo del dibujo; la pantalla completa lo usa alrededor del lienzo. */
+    val superficie = oscuro.getColor(R.color.arcanos_superficie)
+    private val noche = oscuro.getColor(R.color.arcanos_noche)
+    private val tinta = oscuro.getColor(R.color.arcanos_tinta)
+    private val tintaTenue = oscuro.getColor(R.color.arcanos_tinta_tenue)
+    private val primario = oscuro.getColor(R.color.arcanos_primario)
+    private val error = oscuro.getColor(R.color.arcanos_error)
     private val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val letra = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -53,7 +67,7 @@ internal class DibujoDelWidget(private val densidad: Float) {
     fun dibujar(lienzo: Canvas, modelo: ModeloDelWidget, ancho: Float, alto: Float, esquina: Float) {
         lienzo.save()
         lienzo.scale(densidad, densidad)
-        relleno.color = Paleta.FONDO
+        relleno.color = superficie
         lienzo.drawRoundRect(RectF(0f, 0f, ancho, alto), esquina, esquina, relleno)
         val interior = RectF(MARGEN, MARGEN, ancho - MARGEN, alto - MARGEN)
         when (Disposicion.de(ancho, alto, modelo.distribucion)) {
@@ -83,8 +97,8 @@ internal class DibujoDelWidget(private val densidad: Float) {
 
     private fun encabezado(lienzo: Canvas, modelo: ModeloDelWidget, zona: RectF) {
         val corte = zona.left + zona.width() * PARTE_DEL_NOMBRE
-        texto(lienzo, modelo.pc ?: "La Fuerza", RectF(zona.left, zona.top, corte, zona.bottom), Paleta.TEXTO)
-        texto(lienzo, modelo.estado, RectF(corte + SEPARACION, zona.top, zona.right, zona.bottom), Paleta.TENUE, derecha = true)
+        texto(lienzo, modelo.pc ?: "La Fuerza", RectF(zona.left, zona.top, corte, zona.bottom), tinta)
+        texto(lienzo, modelo.estado, RectF(corte + SEPARACION, zona.top, zona.right, zona.bottom), tintaTenue, derecha = true)
     }
 
     private fun panel(lienzo: Canvas, panel: Panel, modelo: ModeloDelWidget, zona: RectF) {
@@ -92,7 +106,7 @@ internal class DibujoDelWidget(private val densidad: Float) {
         val esquina = minOf(ESQUINA, lado * 0.2f)
         lienzo.save()
         lienzo.clipPath(Path().apply { addRoundRect(zona, esquina, esquina, Path.Direction.CW) })
-        relleno.color = Paleta.AZUL_NOCHE
+        relleno.color = noche
         lienzo.drawRect(zona, relleno)
         for (serie in panel.series) historia(lienzo, serie, modelo, zona)
         lienzo.restore()
@@ -119,7 +133,7 @@ internal class DibujoDelWidget(private val densidad: Float) {
 
     private fun barra(lienzo: Canvas, panel: Panel, zona: RectF) {
         val radio = zona.height() / 2
-        relleno.color = Paleta.FONDO
+        relleno.color = superficie
         lienzo.drawRoundRect(zona, radio, radio, relleno)
         val nivel = panel.nivel ?: return
         val hasta = zona.left + maxOf(zona.height(), zona.width() * nivel)
@@ -169,7 +183,7 @@ internal class DibujoDelWidget(private val densidad: Float) {
     private fun panelDe(dato: Dato, modelo: ModeloDelWidget): Panel {
         val medida = modelo.medida
         return when (dato) {
-            Dato.CPU -> porcentaje("CPU", Paleta.DURAZNO, medida.cpu) { it.medida.cpu }
+            Dato.CPU -> porcentaje("CPU", primario, medida.cpu) { it.medida.cpu }
             Dato.RAM -> porcentaje("RAM", Paleta.VERDE, medida.ram) { it.medida.ram }
             Dato.RED -> {
                 val escala = Red.escala(modelo.lecturas.flatMap { listOf(it.medida.bajada, it.medida.subida) })
@@ -187,10 +201,15 @@ internal class DibujoDelWidget(private val densidad: Float) {
         }
     }
 
-    private fun porcentaje(etiqueta: String, color: Int, valor: Int?, de: (Lectura) -> Int?) = Panel(
-        etiqueta, color, listOf(Valor("", Formatos.porcentaje(valor), Paleta.TEXTO)),
-        listOf(Serie(color, 100f) { de(it)?.toFloat() }), conBarra = true, nivel = valor?.let { it.coerceIn(0, 100) / 100f },
-    )
+    private fun porcentaje(etiqueta: String, color: Int, valor: Int?, de: (Lectura) -> Int?): Panel {
+        val colorUmbral = if ((valor ?: 0) >= 90) error else color
+        return Panel(
+            etiqueta, colorUmbral, listOf(Valor("", Formatos.porcentaje(valor), tinta)),
+            listOf(Serie(colorUmbral, 100f) { de(it)?.toFloat() }),
+            conBarra = true,
+            nivel = valor?.let { it.coerceIn(0, 100) / 100f },
+        )
+    }
 
     /** Lo más grande que quepa en [zona], centrado en vertical. */
     private fun texto(lienzo: Canvas, texto: String, zona: RectF, color: Int, derecha: Boolean = false) {
@@ -203,6 +222,12 @@ internal class DibujoDelWidget(private val densidad: Float) {
     }
 
     private companion object {
+        fun enOscuro(context: Context): Context {
+            val config = Configuration(context.resources.configuration)
+            config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+            return context.createConfigurationContext(config)
+        }
+
         const val ESQUINA = 18f
         const val MARGEN = 6f
         const val SEPARACION = 6f

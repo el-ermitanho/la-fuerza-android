@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -53,6 +54,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.el_ermitanho.arcanos.ui.ArcanosTema
+import io.github.el_ermitanho.arcanos.ui.arcanosFamiliasGoogle
+
+private val familias by lazy { arcanosFamiliasGoogle(R.array.arcanos_fuentes_certs) }
 
 /** El PC a toda la pantalla, para verlo desde lejos. El celular no se apaga mientras está abierta. Al tocar salen los botones. */
 class PantallaCompletaActivity : ComponentActivity() {
@@ -69,7 +74,7 @@ class PantallaCompletaActivity : ComponentActivity() {
         elegido = savedInstanceState?.getString(PC) ?: intent.getStringExtra(PC)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { seguir() } }
         setContent {
-            LaFuerzaTema {
+            ArcanosTema(familias = familias) {
                 Monitor(
                     modelo,
                     alGirar = {
@@ -138,9 +143,10 @@ private fun Monitor(modelo: ModeloDelWidget?, alGirar: () -> Unit, alCambiarDePc
     }
     val descripcion = modelo?.descripcion(LocalConfiguration.current.locales[0]).orEmpty()
     val densidad = LocalDensity.current.density
-    val dibujo = remember(densidad) { DibujoDelWidget(densidad) }
+    val contexto = LocalContext.current
+    val dibujo = remember(densidad, contexto) { DibujoDelWidget(densidad, contexto) }
     Box(
-        Modifier.fillMaxSize().background(Color(Paleta.FONDO))
+        Modifier.fillMaxSize().background(Color(dibujo.superficie))
             .clickable(interactionSource = null, indication = null) { botones = !botones }
             .semantics { contentDescription = descripcion },
     ) {

@@ -40,6 +40,10 @@ import io.github.el_ermitanho.lafuerza.app.widget.FuerzaWidgetReceiver
 import io.github.el_ermitanho.lafuerza.app.widget.Refresco
 import io.github.el_ermitanho.lafuerza.monitor.Distribucion
 import io.github.el_ermitanho.lafuerza.monitor.Pc
+import io.github.el_ermitanho.arcanos.ui.ArcanosTema
+import io.github.el_ermitanho.arcanos.ui.arcanosFamiliasGoogle
+
+private val familias by lazy { arcanosFamiliasGoogle(R.array.arcanos_fuentes_certs) }
 
 /** Al poner un widget: qué PC muestra y, si es pequeño, qué dato. La abre el lanzador, por eso está exportada. */
 class ConfigurarWidgetActivity : ComponentActivity() {
@@ -51,7 +55,7 @@ class ConfigurarWidgetActivity : ComponentActivity() {
         val pcs = Pcs(this).todos()
         val ajustes = AjustesDeWidgets(this)
         setContent {
-            LaFuerzaTema {
+            ArcanosTema(familias = familias) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Opciones(pcs, ajustes.pcDe(widget, pcs)?.id, ajustes.datoDe(widget), ajustes.distribucionDe(widget)) { pc, dato, distribucion ->
                         ajustes.guardar(widget, pc, dato, distribucion)
